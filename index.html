@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AxTrax to Qumulex Converter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, exact, a support tool you trust with a customer's data
+   IDEA: a conversion work order — intake, mapping, output, punch list
+   PICTURE: the live summary strip and group mapping table are the picture
+   COLOUR and TYPE: aluminium ground, black ink, one orange pointer; Geist
+   LAYOUT: drop zone, then numbered steps stacked in one column */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#fff,#1d1f22);--ink:light-dark(#111,#eceef0);--mute:light-dark(#5b6068,#9aa0a8);--line:light-dark(#d3d5d9,#2e3136);--acc:#ff4f00;--ok:light-dark(#1a7f37,#4ac26b);--warn:light-dark(#9a6700,#e3b341)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 8px;font-weight:600;text-wrap:balance}
+h2{font-size:22px;margin:0 0 12px;font-weight:600}
+h3{font-size:17px;margin:18px 0 8px;font-weight:600}
+p{margin:0 0 12px;max-width:70ch}.mute{color:var(--mute)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:clamp(16px,2.5vw,28px);margin-top:18px}
+#drop{border:2px dashed var(--line);border-radius:10px;padding:36px 20px;text-align:center;cursor:pointer;background:var(--panel);margin-top:20px;transition:border-color .15s}
+#drop.over,#drop:focus-visible{border-color:var(--acc);outline:none}
+#drop strong{font-size:19px;display:block;margin-bottom:4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:18px}
+.stat{background:var(--panel);padding:14px 16px}.stat b{display:block;font-size:clamp(24px,3vw,32px);font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--mute)}.stat.hl b{color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=text]{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%;min-width:140px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+label.opt{display:flex;gap:10px;align-items:flex-start;margin:8px 0;cursor:pointer}label.opt input{width:20px;height:20px;margin-top:2px;accent-color:var(--acc)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button{font:inherit;font-weight:500;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.tag.warn{color:var(--warn);border-color:currentColor}.tag.ok{color:var(--ok);border-color:currentColor}
+.scroll{overflow-x:auto}#err{color:var(--acc);font-weight:500}
+.hide{display:none}
+details summary{cursor:pointer;font-weight:500;min-height:32px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+@media print{#drop,.btns,input[type=file]{display:none}.card{break-inside:avoid}body{background:#fff}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+  <h1>AxTraxPro to Qumulex converter</h1>
+  <p class="mute">Drop the <code>AxTraxCoreData.zip</code> made by <code>Get-AxTraxCoreData.ps1</code>. Everything runs in this browser tab. No customer data is uploaded anywhere.</p>
+
+  <div id="drop" tabindex="0" role="button" aria-label="Choose AxTraxCoreData.zip">
+    <strong>Drop AxTraxCoreData.zip here</strong>
+    <span class="mute">or click to choose it (the extracted CSV files also work)</span>
+    <input id="file" type="file" accept=".zip,.csv" multiple class="hide">
+  </div>
+  <p id="err"></p>
+
+  <div id="out" class="hide">
+    <div class="stats" id="stats"></div>
+
+    <div class="card">
+      <h2>1. Choose what to bring over</h2>
+      <p class="mute">Untick anything the customer doesn't want moved to Qumulex. Its downloads and sections are hidden.</p>
+      <label class="opt"><input type="checkbox" id="incPeople" checked><span><b>People and cards</b>: the Qumulex import file and the review list</span></label>
+      <label class="opt"><input type="checkbox" id="incGroups" checked><span><b>Access groups and permissions</b>: which groups open which doors, and when</span></label>
+      <label class="opt"><input type="checkbox" id="incSchedules" checked><span><b>Schedules and holidays</b>: AxTrax time zones and the holiday list</span></label>
+      <label class="opt"><input type="checkbox" id="incHardware" checked><span><b>Panels and doors</b>: panel IPs, firmware and door names</span></label>
+      <p class="mute" id="incNote"></p>
+    </div>
+
+    <div class="card" data-inc="people groups">
+      <h2>2. Map access groups to Qumulex groups</h2>
+      <p class="mute">Each AxTrax access group needs a Qumulex GroupID. Enter it exactly as it exists in Qumulex. Separate several groups with spaces. Leave the field blank to import those people with no group.</p>
+      <div class="scroll"><table class="stack" id="groupTbl"></table></div>
+    </div>
+
+    <div class="card" data-inc="people">
+      <h2>3. People options</h2>
+      <label class="opt"><input type="checkbox" id="optUnauth" checked><span>Skip people in the <b>Unauthorized</b> system group</span></label>
+      <label class="opt"><input type="checkbox" id="optExpired"><span>Skip people whose AxTrax valid-until date has passed (Qumulex can't import expiry dates, so anyone you keep stays active)</span></label>
+      <label class="opt"><input type="checkbox" id="optDept" checked><span>Put the AxTrax department name in the Department column</span></label>
+      <label class="opt"><input type="checkbox" id="optJob" checked><span>Put the AxTrax Position field in JobTitle</span></label>
+    </div>
+
+    <div class="card">
+      <h2>4. Download</h2>
+      <p id="sumLine"></p>
+      <div class="btns">
+        <button class="primary" id="dlImport" data-inc="people">Qumulex import CSV</button>
+        <button id="dlReview" data-inc="people">Review list CSV</button>
+        <button id="dlPerms" data-inc="groups">Permissions sheet CSV</button>
+        <button id="dlDoors" data-inc="hardware">Panels and doors CSV</button>
+        <button id="printBtn" data-inc="groups schedules hardware">Print rebuild sheet</button>
+      </div>
+    </div>
+
+    <div class="card" data-inc="groups">
+      <h2>Rebuild sheet: access groups</h2>
+      <p class="mute">Use this to recreate each group's doors and schedule in Qumulex.</p>
+      <div id="perms"></div>
+    </div>
+
+    <div class="card" data-inc="schedules">
+      <h2>Schedules (AxTrax time zones)</h2>
+      <div class="scroll"><table class="stack" id="tzTbl"></table></div>
+      <h3>Holidays</h3>
+      <div class="scroll"><table class="stack" id="holTbl"></table></div>
+    </div>
+
+    <div class="card" data-inc="hardware">
+      <h2>Panels and doors</h2>
+      <div id="hw"></div>
+    </div>
+
+    <div class="card" data-inc="people schedules">
+      <h2>Review before importing</h2>
+      <div id="review"></div>
+    </div>
+  </div>
+</div>
+
+<script id="core">
+/* ---------- Core logic (no DOM). Tested outside the browser too. ---------- */
+const AX = {};
+AX.parseCSV = function (text) {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(f); f = ''; if (row.length > 1 || row[0] !== '') rows.push(row); row = [];
+    } else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  if (!rows.length) return [];
+  const h = rows[0];
+  return rows.slice(1).map(r => Object.fromEntries(h.map((k, j) => [k, r[j] ?? ''])));
+};
+AX.toCSV = function (header, rows) {
+  const esc = v => { v = v == null ? '' : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  return [header.join(','), ...rows.map(r => header.map(k => esc(r[k])).join(','))].join('\r\n') + '\r\n';
+};
+AX.unzip = async function (buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), out = {};
+  let e = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('Not a zip file');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+  const dec = new TextDecoder('utf-8');
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Bad zip directory');
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    const lho = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    p += 46 + nl + xl + cl;
+    if (name.endsWith('/') || name.endsWith('\\')) continue;
+    const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+    const data = u8.slice(start, start + csize);
+    let bytes;
+    if (method === 0) bytes = data;
+    else if (method === 8) bytes = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    else continue;
+    out[name.replace(/\\/g, '/')] = dec.decode(bytes);
+  }
+  return out;
+};
+/* files: {path: text}  ->  {tblName: rows[]} */
+AX.loadTables = function (files) {
+  const t = {};
+  for (const [path, text] of Object.entries(files)) {
+    const m = path.match(/(?:^|\/)(tbl\w+)\.csv$/i);
+    if (m && (/\/tables\//i.test('/' + path) || !path.includes('/'))) t[m[1]] = AX.parseCSV(text);
+  }
+  if (!t.tblEmployees && !t.tblAccessGroup && !t.tblTimezone && !t.tblDoor && !t.tblPanel)
+    throw new Error('No AxTrax tables found. Is this the zip from Get-AxTraxCoreData.ps1?');
+  return t;
+};
+AX.DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Holidays'];
+AX.UNAUTH = '1000000';
+AX.defaultGroupId = (id, name) => id === AX.UNAUTH ? '' : String(name || '').trim().replace(/\s+/g, '_');
+
+/* Describe a time zone's windows as text, e.g. "Mon–Fri 06:30–22:00; Holidays 00:00–23:59" */
+AX.describeTZ = function (periods) {
+  if (!periods.length) return 'Never (no time windows)';
+  const byDay = {};
+  for (const p of periods) {
+    const d = +p.eDay, s = (p.tStart || '').slice(11, 16), e = (p.tEnd || '').slice(11, 16);
+    (byDay[d] = byDay[d] || []).push(s + '–' + e);
+  }
+  for (const d in byDay) byDay[d].sort();
+  const parts = []; let d = 0;
+  while (d <= 6) {
+    if (!byDay[d]) { d++; continue; }
+    const key = byDay[d].join(', '); let e = d;
+    while (e + 1 <= 6 && byDay[e + 1] && byDay[e + 1].join(', ') === key) e++;
+    parts.push((e > d ? AX.DAYS[d] + '–' + AX.DAYS[e] : AX.DAYS[d]) + ' ' + key);
+    d = e + 1;
+  }
+  if (byDay[7]) parts.push('Holidays ' + byDay[7].join(', '));
+  return parts.join('; ');
+};
+
+AX.build = function (t, opts) {
+  const T = n => t[n] || [];
+  const today = (opts.today || new Date().toISOString()).slice(0, 10);
+  const groups = Object.fromEntries(T('tblAccessGroup').map(g => [g.IdAccessGroup, g.tDescAccessGroup]));
+  const depts = Object.fromEntries(T('tblDepartment').map(d => [d.IdDepartment, d.tDescDepartment]));
+  const tzNames = Object.fromEntries(T('tblTimezone').map(z => [z.IdTimezone, z.tDescTimezone]));
+  const periods = {};
+  for (const p of [...T('tblTZPeriod'), ...T('tblTZPeriodFull')]) (periods[p.IdTimezone] = periods[p.IdTimezone] || []).push(p);
+  const tzText = id => AX.describeTZ(periods[id] || []);
+  const map = opts.groupMap || {};
+  const qGroup = id => (id in map ? map[id] : AX.defaultGroupId(id, groups[id])).trim();
+
+  /* Hardware */
+  const nets = Object.fromEntries(T('tblNetworks').map(n => [n.IdNetwork, n]));
+  const doorsById = Object.fromEntries(T('tblDoor').map(d => [d.IdDoor, d]));
+  const panelsById = Object.fromEntries(T('tblPanel').map(p => [p.IdPanel, p]));
+  const doorTypes = Object.fromEntries(T('tblDoorType').map(x => [x.IdDoorType, x.Description]));
+  const readers = T('tblReader');
+  const readersById = Object.fromEntries(readers.map(r => [r.IdReader, r]));
+  const panels = T('tblPanel').map(p => {
+    const n = nets[p.IdNetwork] || {};
+    const ip = [n.wIp1, n.wIp2, n.wIp3, n.wIp4].join('.');
+    return { id: p.IdPanel, name: p.tDescPanel, network: n.tDescNetwork || '', ip: ip === '0.0.0.0' || ip === '...' ? '' : ip,
+      port: n.iPort && n.iPort !== '0' ? n.iPort : '', firmware: p.tFirmware || '', serial: p.SerialNumber || '', mac: p.MACAddress || '',
+      doors: T('tblDoor').filter(d => d.IdPanel === p.IdPanel).length };
+  });
+  const doors = T('tblDoor').map(d => {
+    const rs = readers.filter(r => r.IdDoor === d.IdDoor);
+    const p = panelsById[d.IdPanel] || {};
+    return { id: d.IdDoor, panel: p.tDescPanel || d.IdPanel, number: d.wDoorNumber, name: d.tDescDoor,
+      type: doorTypes[d.DoorTypeId] || '', rex: d.bRex === 'True' ? 'Yes' : 'No',
+      readers: rs.map(r => r.tDescReader + (r.bReaderOut === 'True' ? ' (out)' : '')).join('; ') };
+  }).sort((a, b) => (+doorsById[a.id].IdPanel - +doorsById[b.id].IdPanel) || (+a.number - +b.number));
+
+  /* Permissions: group -> [{door, panel, schedule}] */
+  const permByGroup = {};
+  const usedTZ = new Set();
+  for (const a of T('tblAccessTimeReader')) {
+    const r = readersById[a.IdReader]; if (!r) continue;
+    const d = doorsById[r.IdDoor] || {}; const p = panelsById[r.IdPanel] || {};
+    usedTZ.add(a.IdTimeZone);
+    (permByGroup[a.IdAccessGroup] = permByGroup[a.IdAccessGroup] || []).push({
+      door: d.tDescDoor || r.tDescReader, reader: r.tDescReader, panel: p.tDescPanel || '', tzId: a.IdTimeZone,
+      schedule: tzNames[a.IdTimeZone] || a.IdTimeZone, scheduleText: tzText(a.IdTimeZone) });
+  }
+
+  /* People */
+  const emps = T('tblEmployees');
+  const cardsByEmp = {};
+  for (const c of T('tblCard')) (cardsByEmp[c.IdEmpNum] = cardsByEmp[c.IdEmpNum] || []).push(c);
+  const extraGroups = {};
+  for (const x of T('tblEmployeeAdditionalAccessGroups')) (extraGroups[x.IdEmployee] = extraGroups[x.IdEmployee] || []).push(x.IdAccessGroup);
+  const nameCount = {};
+  for (const e of emps) { const k = (e.tFirstName.trim() + '|' + e.tLastName.trim()).toLowerCase(); nameCount[k] = (nameCount[k] || 0) + 1; }
+
+  const importRows = [], review = [];
+  const s = { people: emps.length, imported: 0, skippedUnauth: 0, skippedExpired: 0, cardsActive: 0, cardsInactive: 0,
+    cardsUnassigned: 0, noCard: 0, pins: 0, xxNames: 0, expired: 0, noGroup: 0, multiActive: 0 };
+  const groupPeople = {};
+
+  for (const e of emps) {
+    const first = e.tFirstName.trim(), last = e.tLastName.trim();
+    const who = [first, last].filter(Boolean).join(' ') || '(no name)';
+    const empId = e.EmpNumCompany && e.EmpNumCompany !== '0' ? e.EmpNumCompany : '';
+    const R = (type, detail) => review.push({ Type: type, Person: who, EmployeeID: empId, AxTraxGroup: groups[e.IdAccessGroup] || e.IdAccessGroup, Detail: detail });
+    groupPeople[e.IdAccessGroup] = (groupPeople[e.IdAccessGroup] || 0) + 1;
+
+    if (opts.skipUnauth && e.IdAccessGroup === AX.UNAUTH) { s.skippedUnauth++; continue; }
+    const expired = e.bValidDate === 'True' && e.dtStopDate && e.dtStopDate.slice(0, 10) < today;
+    if (expired) {
+      s.expired++;
+      if (opts.skipExpired) { s.skippedExpired++; R('Skipped: expired', 'Valid until ' + e.dtStopDate.slice(0, 10)); continue; }
+      R('Expired in AxTrax but imported as active', 'Valid until ' + e.dtStopDate.slice(0, 10));
+    }
+    const cards = cardsByEmp[e.iEmployeeNum] || [];
+    const active = [...new Set(cards.filter(c => c.eCardStatus === '1').map(c => c.iSiteCode + '-' + c.iCardCode))];
+    const inactive = cards.filter(c => c.eCardStatus !== '1');
+    s.cardsActive += active.length; s.cardsInactive += inactive.length;
+    if (active.length > 1) s.multiActive++;
+    for (const c of inactive) R('Inactive card not imported', c.iSiteCode + '-' + c.iCardCode);
+    if (!active.length) { s.noCard++; R(cards.length ? 'No active card (imported without card)' : 'No card (imported without card)', ''); }
+    if (!first || !last) { s.xxNames++; R('Blank name filled with xx', 'First: "' + first + '"  Last: "' + last + '"'); }
+    if (nameCount[(first + '|' + last).toLowerCase()] > 1) R('Same name as another person', 'Separate AxTrax users: check they are really different people');
+    if (e.tCodePIN) s.pins++;
+    const gids = [...new Set([e.IdAccessGroup, ...(extraGroups[e.iEmployeeNum] || [])].map(qGroup).join(' ').split(/\s+/).filter(Boolean))];
+    if (!gids.length) s.noGroup++;
+    importRows.push({ CardValue: active.join(' '), FirstName: first || 'xx', LastName: last || 'xx', Suffix: '', Salutation: '',
+      JobTitle: opts.job ? (e.tPosition || '').trim() : '', Department: opts.dept ? (depts[e.IdDepartment] || '') : '',
+      EmployeeID: empId, LicensePlate: '', GroupID: gids.join(' ') });
+  }
+  s.imported = importRows.length;
+  for (const c of cardsByEmp['0'] || []) { s.cardsUnassigned++; review.push({ Type: 'Card not assigned to anyone', Person: '', EmployeeID: '', AxTraxGroup: '', Detail: c.iSiteCode + '-' + c.iCardCode }); }
+
+  const groupList = T('tblAccessGroup').map(g => ({ id: g.IdAccessGroup, name: g.tDescAccessGroup, people: groupPeople[g.IdAccessGroup] || 0,
+    perms: permByGroup[g.IdAccessGroup] || [], qid: qGroup(g.IdAccessGroup) }));
+  const schedules = T('tblTimezone').map(z => ({ id: z.IdTimezone, name: z.tDescTimezone, text: tzText(z.IdTimezone),
+    used: usedTZ.has(z.IdTimezone) }));
+  const holidays = T('tblHolidays').map(h => ({ date: (h.dtDate || '').slice(0, 10), name: h.tDescHoliday,
+    every: h.bEvery === 'True' ? 'Yes' : 'No', enabled: h.bEnabledHoliday === 'True' ? 'Yes' : 'No' }));
+  return { importRows, review, stats: s, groups: groupList, schedules, holidays, panels, doors };
+};
+AX.IMPORT_HEADER = ['CardValue', 'FirstName', 'LastName', 'Suffix', 'Salutation', 'JobTitle', 'Department', 'EmployeeID', 'LicensePlate', 'GroupID'];
+if (typeof module !== 'undefined') module.exports = AX;
+</script>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let tables = null, result = null, groupMap = {}, srcName = 'axtrax';
+
+  const save = (name, text) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  };
+  const opts = () => ({ groupMap, skipUnauth: $('optUnauth').checked, skipExpired: $('optExpired').checked, dept: $('optDept').checked, job: $('optJob').checked });
+
+  async function load(fileList) {
+    $('err').textContent = '';
+    try {
+      const files = {};
+      for (const f of fileList) {
+        if (/\.zip$/i.test(f.name)) { Object.assign(files, await AX.unzip(await f.arrayBuffer())); srcName = f.name.replace(/\.zip$/i, ''); }
+        else files[f.name] = await f.text();
+      }
+      tables = AX.loadTables(files);
+      // Untick and lock any category this export doesn't contain
+      // Each category is judged by a table only that category's export contains
+      const have = { incPeople: !!tables.tblEmployees, incGroups: !!tables.tblAccessTimeReader, incSchedules: !!tables.tblHolidays, incHardware: !!tables.tblNetworks };
+      const missing = [];
+      for (const [id, ok] of Object.entries(have)) {
+        $(id).disabled = !ok; $(id).checked = ok;
+        if (!ok) missing.push($(id).nextElementSibling.querySelector('b').textContent);
+      }
+      $('incNote').textContent = missing.length ? 'Not in this export: ' + missing.join(', ') + '.' : '';
+      groupMap = {};
+      for (const g of tables.tblAccessGroup || []) groupMap[g.IdAccessGroup] = AX.defaultGroupId(g.IdAccessGroup, g.tDescAccessGroup);
+      render(true);
+      $('out').classList.remove('hide');
+    } catch (e) { $('err').textContent = 'Could not read that file: ' + e.message; }
+  }
+
+  const inc = () => ({ people: $('incPeople').checked, groups: $('incGroups').checked, schedules: $('incSchedules').checked, hardware: $('incHardware').checked });
+  function applyInclude() {
+    const i = inc();
+    for (const el of document.querySelectorAll('[data-inc]')) el.classList.toggle('hide', !el.dataset.inc.split(' ').some(k => i[k]));
+  }
+
+  function render(full) {
+    result = AX.build(tables, opts());
+    const s = result.stats, i = inc();
+    const stat = (n, l, hl) => `<div class="stat${hl ? ' hl' : ''}"><b>${n.toLocaleString()}</b><span>${esc(l)}</span></div>`;
+    $('stats').innerHTML =
+      (i.people ? stat(s.imported, 'people to import', 1) + stat(s.cardsActive, 'active cards') + stat(s.cardsInactive, 'inactive cards left out') + stat(s.noCard, 'people with no active card') : '') +
+      (i.groups ? stat(result.groups.filter(g => g.perms.length).length, 'access groups with doors', !i.people) : '') +
+      (i.schedules ? stat(result.schedules.filter(z => z.used).length, 'schedules in use') : '') +
+      (i.hardware ? stat(result.doors.length, 'doors on ' + result.panels.length + ' panels') : '') +
+      (i.people ? stat(s.pins, 'PINs (not importable yet)') : '');
+    const parts = [];
+    if (i.people) parts.push(`${s.imported.toLocaleString()} people, ${s.cardsActive.toLocaleString()} active cards.` +
+      (s.skippedUnauth ? ` ${s.skippedUnauth} Unauthorized-group people skipped.` : '') +
+      (s.skippedExpired ? ` ${s.skippedExpired} expired people skipped.` : '') +
+      (s.noGroup ? ` <span class="tag warn">${s.noGroup} people have no Qumulex group</span>` : ''));
+    if (!i.people && !i.groups && !i.schedules && !i.hardware) parts.push('Nothing selected to bring over.');
+    $('sumLine').innerHTML = parts.join(' ');
+    applyInclude();
+
+    if (full) {
+      $('groupTbl').innerHTML = '<thead><tr><th>AxTrax access group</th><th class="n">People</th><th class="n">Doors</th><th>Qumulex GroupID</th></tr></thead><tbody>' +
+        result.groups.map(g => `<tr><td>${esc(g.name)}${g.id === AX.UNAUTH ? ' <span class="tag">system</span>' : ''}</td><td class="n">${g.people}</td>` +
+          `<td class="n">${new Set(g.perms.map(p => p.door)).size || '<span class="tag">none</span>'}</td>` +
+          `<td><input type="text" data-g="${esc(g.id)}" value="${esc(groupMap[g.id] || '')}" aria-label="Qumulex GroupID for ${esc(g.name)}"></td></tr>`).join('') + '</tbody>';
+      for (const inp of $('groupTbl').querySelectorAll('input')) inp.addEventListener('input', () => { groupMap[inp.dataset.g] = inp.value; render(false); });
+
+      $('perms').innerHTML = result.groups.filter(g => g.perms.length || g.people).map(g => {
+        const bySched = {};
+        for (const p of g.perms) (bySched[p.schedule + '\u0000' + p.scheduleText] = bySched[p.schedule + '\u0000' + p.scheduleText] || []).push(p);
+        const body = g.perms.length ? Object.entries(bySched).map(([k, ps]) => {
+          const [sn, st] = k.split('\u0000');
+          return `<p><b>${esc(sn)}</b>: ${esc(st)}</p><div class="scroll"><table class="stack"><thead><tr><th>Door</th><th>Panel</th><th>Reader</th></tr></thead><tbody>` +
+            ps.map(p => `<tr><td>${esc(p.door)}</td><td>${esc(p.panel)}</td><td>${esc(p.reader)}</td></tr>`).join('') + '</tbody></table></div>';
+        }).join('') : '<p class="mute">No doors assigned in AxTrax.</p>';
+        return `<details${g.perms.length ? ' open' : ''}><summary>${esc(g.name)} <span class="tag">${g.people} people</span> <span class="tag">${new Set(g.perms.map(p => p.door)).size} doors</span></summary>${body}</details>`;
+      }).join('');
+
+      $('tzTbl').innerHTML = '<thead><tr><th>Time zone</th><th>Windows</th><th>Used by a group</th></tr></thead><tbody>' +
+        result.schedules.map(z => `<tr><td>${esc(z.name)}</td><td>${esc(z.text)}</td><td>${z.used ? '<span class="tag ok">Yes</span>' : '<span class="tag warn">No</span>'}</td></tr>`).join('') + '</tbody>';
+      $('holTbl').innerHTML = '<thead><tr><th>Date</th><th>Holiday</th><th>Every year</th><th>Enabled</th></tr></thead><tbody>' +
+        result.holidays.map(h => `<tr><td>${esc(h.date)}</td><td>${esc(h.name)}</td><td>${h.every}</td><td>${h.enabled}</td></tr>`).join('') + '</tbody>';
+
+      $('hw').innerHTML = result.panels.map(p => {
+        const ds = result.doors.filter(d => d.panel === p.name);
+        return `<h3>${esc(p.name)} ${p.ip ? '' : '<span class="tag warn">no IP: possibly unused</span>'}</h3>` +
+          `<p class="mute">Network ${esc(p.network)} · ${esc(p.ip || 'no IP')}${p.port ? ':' + esc(p.port) : ''} · firmware ${esc(p.firmware || 'unknown')}${p.serial ? ' · S/N ' + esc(p.serial) : ''}</p>` +
+          `<div class="scroll"><table class="stack"><thead><tr><th class="n">#</th><th>Door</th><th>Reader</th><th>Type</th><th>REX</th></tr></thead><tbody>` +
+          ds.map(d => `<tr><td class="n">${esc(d.number)}</td><td>${esc(d.name)}</td><td>${esc(d.readers)}</td><td>${esc(d.type)}</td><td>${d.rex}</td></tr>`).join('') + '</tbody></table></div>';
+      }).join('');
+    }
+    const counts = {};
+    if (i.people) for (const r of result.review) counts[r.Type] = (counts[r.Type] || 0) + 1;
+    $('review').innerHTML = '<table class="stack"><thead><tr><th>Item</th><th class="n">Count</th></tr></thead><tbody>' +
+      Object.entries(counts).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v}</td></tr>`).join('') +
+      (i.people ? `<tr><td>People with a PIN (Qumulex can't import PINs yet)</td><td class="n">${s.pins}</td></tr>` : '') +
+      (i.schedules ? result.schedules.filter(z => !z.used).map(z => `<tr><td>Time zone not used by any group: ${esc(z.name)}</td><td class="n">1</td></tr>`).join('') : '') +
+      '</tbody></table>' + (i.people ? '<p class="mute" style="margin-top:10px">Download the review list CSV for the person-by-person details.</p>' : '');
+  }
+
+  $('drop').addEventListener('click', () => $('file').click());
+  $('drop').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
+  $('file').addEventListener('change', e => e.target.files.length && load(e.target.files));
+  ['dragenter', 'dragover'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.remove('over'); }));
+  $('drop').addEventListener('drop', e => e.dataTransfer.files.length && load(e.dataTransfer.files));
+  for (const id of ['optUnauth', 'optExpired', 'optDept', 'optJob', 'incPeople', 'incGroups', 'incSchedules', 'incHardware']) $(id).addEventListener('change', () => render(false));
+
+  $('dlImport').addEventListener('click', () => save(srcName + '-QumulexBulkImport.csv', AX.toCSV(AX.IMPORT_HEADER, result.importRows)));
+  $('dlReview').addEventListener('click', () => save(srcName + '-ReviewList.csv', AX.toCSV(['Type', 'Person', 'EmployeeID', 'AxTraxGroup', 'Detail'], result.review)));
+  $('dlPerms').addEventListener('click', () => {
+    const rows = [];
+    for (const g of result.groups) {
+      if (!g.perms.length) rows.push({ AxTraxGroup: g.name, QumulexGroupID: groupMap[g.id] || '', People: g.people, Door: '(no doors)' });
+      for (const p of g.perms) rows.push({ AxTraxGroup: g.name, QumulexGroupID: groupMap[g.id] || '', People: g.people, Door: p.door, Panel: p.panel, Reader: p.reader, Schedule: p.schedule, ScheduleWindows: p.scheduleText });
+    }
+    save(srcName + '-Permissions.csv', AX.toCSV(['AxTraxGroup', 'QumulexGroupID', 'People', 'Door', 'Panel', 'Reader', 'Schedule', 'ScheduleWindows'], rows));
+  });
+  $('dlDoors').addEventListener('click', () => {
+    const rows = result.doors.map(d => { const p = result.panels.find(x => x.name === d.panel) || {}; return { Panel: d.panel, IP: p.ip, Port: p.port, Firmware: p.firmware, DoorNumber: d.number, Door: d.name, Readers: d.readers, Type: d.type, REX: d.rex }; });
+    save(srcName + '-PanelsDoors.csv', AX.toCSV(['Panel', 'IP', 'Port', 'Firmware', 'DoorNumber', 'Door', 'Readers', 'Type', 'REX'], rows));
+  });
+  $('printBtn').addEventListener('click', () => window.print());
+}
+</script>
+</body>
+</html>
