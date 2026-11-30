@@ -971,6 +971,15 @@ AX.describeTZ = function (periods) {
   return parts.join('; ');
 };
 
+/* Qumulex has two built-in schedules: "Never" (no hours) and "Always" (every hour, every day).
+   kind: 'never' = no hours, same as the built-in Never; 'always' = 24/7, use the built-in Always; 'create' = must be made in Qumulex */
+AX.qxSchedule = function (name, periods) {
+  if (!periods.length) return { kind: 'never', label: 'Same as built-in Never (no hours)' };
+  const mins = t => { const m = String(t || '').match(/T(\d\d):(\d\d)/); return m ? +m[1] * 60 + +m[2] : 0; };
+  const full = [0, 1, 2, 3, 4, 5, 6].every(d => periods.some(p => +p.eDay === d && mins(p.tStart) === 0 && mins(p.tEnd) >= 23 * 60 + 59));
+  if (full) return { kind: 'always', label: 'Use built-in Always' };
+  return { kind: 'create', label: `Create in Qumulex` };
+};
 AX.build = function (t, opts) {
   const T = n => t[n] || [];
   const today = (opts.today || new Date().toISOString()).slice(0, 10);
@@ -1067,7 +1076,7 @@ AX.build = function (t, opts) {
   const groupList = T('tblAccessGroup').map(g => ({ id: g.IdAccessGroup, name: g.tDescAccessGroup, people: groupPeople[g.IdAccessGroup] || 0,
     perms: permByGroup[g.IdAccessGroup] || [], qid: qGroup(g.IdAccessGroup) }));
   const schedules = T('tblTimezone').map(z => ({ id: z.IdTimezone, name: z.tDescTimezone, text: tzText(z.IdTimezone),
-    used: usedTZ.has(z.IdTimezone) }));
+    used: usedTZ.has(z.IdTimezone), qx: AX.qxSchedule(z.tDescTimezone, periods[z.IdTimezone] || []) }));
   const holidays = T('tblHolidays').map(h => ({ date: (h.dtDate || '').slice(0, 10), name: h.tDescHoliday,
     every: h.bEvery === 'True' ? 'Yes' : 'No', enabled: h.bEnabledHoliday === 'True' ? 'Yes' : 'No' }));
   return { importRows, review, stats: s, groups: groupList, schedules, holidays, panels, doors };
@@ -1132,8 +1141,8 @@ AX.buildPlaceModel = function (t, opts = {}) {
   const doorOfReader = Object.fromEntries(T('tblReader').map(r => [r.IdReader, r.IdDoor]));
   // One Qumulex permission = group + places + schedule, so translate each (AxTrax group, time zone) pair.
   const tzName = Object.fromEntries(T('tblTimezone').map(z => [z.IdTimezone, z.tDescTimezone]));
-  const tzHasWindows = {};
-  for (const p of [...T('tblTZPeriod'), ...T('tblTZPeriodFull')]) tzHasWindows[p.IdTimezone] = true;
+  const tzHasWindows = {}, tzPeriods = {};
+  for (const p of [...T('tblTZPeriod'), ...T('tblTZPeriodFull')]) { tzHasWindows[p.IdTimezone] = true; (tzPeriods[p.IdTimezone] = tzPeriods[p.IdTimezone] || []).push(p); }
   const ruleDoors = {};
   for (const a of T('tblAccessTimeReader')) {
     const d = doorOfReader[a.IdReader]; if (d == null) continue;
@@ -1146,7 +1155,7 @@ AX.buildPlaceModel = function (t, opts = {}) {
   for (const r of Object.values(ruleDoors)) (tzPerGroup[r.groupId] = tzPerGroup[r.groupId] || new Set()).add(r.tz);
   const groups = Object.entries(ruleDoors).map(([k, r]) => ({ id: k, groupId: r.groupId, tz: r.tz, schedule: tzName[r.tz] || r.tz, groupName: gName[r.groupId] || r.groupId,
     name: tzPerGroup[r.groupId].size > 1 ? `${gName[r.groupId] || r.groupId} (${tzName[r.tz] || r.tz})` : (gName[r.groupId] || r.groupId), doors: r.doors,
-    emptySchedule: !(tzHasWindows[r.tz]) }))
+    emptySchedule: !(tzHasWindows[r.tz]), qx: AX.qxSchedule(tzName[r.tz], tzPeriods[r.tz] || []) }))
     .sort((a, b) => (groupTotal[b.groupId] - groupTotal[a.groupId]) || a.groupName.localeCompare(b.groupName) || b.doors.size - a.doors.size || a.schedule.localeCompare(b.schedule));
   const allDoors = T('tblDoor').length, partial = groups.filter(g => g.doors.size < allDoors);
   const groupsOfDoor = d => groups.filter(g => g.doors.has(d)).map(g => g.name);
@@ -1438,8 +1447,9 @@ if (typeof module !== 'undefined') module.exports = AX;
         return `<details${g.perms.length ? ' open' : ''}><summary>${esc(g.name)} <span class="tag">${g.people} people</span> <span class="tag">${new Set(g.perms.map(p => p.door)).size} doors</span></summary>${body}</details>`;
       }).join('');
 
-      $('tzTbl').innerHTML = '<thead><tr><th>Time zone</th><th>Windows</th><th>Used by a group</th></tr></thead><tbody>' +
-        result.schedules.map(z => `<tr><td>${esc(z.name)}</td><td>${esc(z.text)}</td><td>${z.used ? '<span class="tag ok">Yes</span>' : '<span class="tag warn">No</span>'}</td></tr>`).join('') + '</tbody>';
+      $('tzTbl').innerHTML = '<thead><tr><th>Time zone</th><th>Windows</th><th>Used by a group</th><th>In Qumulex</th></tr></thead><tbody>' +
+        result.schedules.map(z => `<tr><td>${esc(z.name)}</td><td>${esc(z.text)}</td><td>${z.used ? '<span class="tag ok">Yes</span>' : '<span class="tag warn">No</span>'}</td>` +
+          `<td>${z.qx.kind === 'create' ? (z.used ? '<span class="tag warn">Create in Qumulex</span>' : '<span class="mute">Not needed (unused)</span>') : `<span class="tag">${esc(z.qx.label)}</span>`}</td></tr>`).join('') + '</tbody>';
       $('holTbl').innerHTML = '<thead><tr><th>Date</th><th>Holiday</th><th>Every year</th><th>Enabled</th></tr></thead><tbody>' +
         result.holidays.map(h => `<tr><td>${esc(h.date)}</td><td>${esc(h.name)}</td><td>${h.every}</td><td>${h.enabled}</td></tr>`).join('') + '</tbody>';
 
@@ -1548,15 +1558,17 @@ if (typeof module !== 'undefined') module.exports = AX;
     // one row per Qumulex permission: Group + Place + Schedule
     $('plCheck').innerHTML = '<thead><tr><th>AxTrax group</th><th>Qumulex group</th><th>Place</th><th>Schedule</th><th>Result</th></tr></thead><tbody>' +
       G.map(r => {
-        const empty = r.group.emptySchedule ? `<br><span class="tag warn">Schedule has no hours: opens nothing</span>` : '';
+        const empty = r.group.qx.kind === 'never' ? `<br><span class="tag warn">No hours, same as Never: can be skipped</span>` : '';
         const res = (r.exact ? `<span class="tag ok">Exact: ${r.group.doors.size} door${r.group.doors.size === 1 ? '' : 's'}</span>` :
           `<span class="tag warn">Opens ${r.extra.length} extra door${r.extra.length === 1 ? '' : 's'}</span><br><span class="mute">${esc(r.extra.slice(0, 6).map(d => d.name).join(', '))}${r.extra.length > 6 ? '…' : ''}</span>`) + empty;
         return r.places.map((id, i) => `<tr><td>${esc(r.group.name)}${r.places.length > 1 ? ` <span class="mute">(${i + 1} of ${r.places.length})</span>` : ''}</td>` +
-          `<td>${esc(groupMap[r.group.groupId] || '')}</td><td><span title="${esc(AX.pl.path(PM, id))}">${esc(P(id).name)}</span></td><td>${esc(r.group.schedule)}</td>` +
+          `<td>${esc(groupMap[r.group.groupId] || '')}</td><td><span title="${esc(AX.pl.path(PM, id))}">${esc(P(id).name)}</span></td><td>${esc(r.group.schedule)}${r.group.qx.kind === 'always' && r.group.schedule.toLowerCase() !== 'always' ? ' <span class="mute">(= Always)</span>' : ''}${r.group.qx.kind === 'create' ? ' <span class="mute">(create)</span>' : ''}</td>` +
           `<td>${i === 0 ? res : ''}</td></tr>`).join('');
       }).join('') + '</tbody>';
-    const n = G.reduce((a, r) => a + r.places.length, 0);
-    $('plCheckSum').innerHTML += ` <span class="mute">${n} permission${n === 1 ? '' : 's'} to create.</span>`;
+    const n = G.reduce((a, r) => a + r.places.length, 0), skip = G.filter(r => r.group.qx.kind === 'never').reduce((a, r) => a + r.places.length, 0);
+    const mk = [...new Set(G.filter(r => r.group.qx.kind === 'create').map(r => r.group.schedule))];
+    $('plCheckSum').innerHTML += ` <span class="mute">${n - skip} permission${n - skip === 1 ? '' : 's'} to create${skip ? ` (plus ${skip} on schedules with no hours, which can be skipped)` : ''}.` +
+      (mk.length ? ` Schedules to create in Qumulex first: ${esc(mk.join(', '))}.` : ' Every schedule used is a Qumulex built-in.') + '</span>';
   }
   function plDraw() { if (!PM) return;
     $('plSplitNote').textContent = PM.splitMade ? `Places were split by access (${PM.splitMade} added) so every AxTrax group can be given exactly its doors. Rename them to something the customer recognizes.` : '';
@@ -1713,8 +1725,9 @@ if (typeof module !== 'undefined') module.exports = AX;
     placePerms: () => {
       const rows = [];
       for (const r of AX.placeGrants(PM)) for (const id of r.places) rows.push({ AxTraxGroup: r.group.name, Schedule: r.group.schedule, QumulexGroupID: groupMap[r.group.groupId] || '',
-        Place: AX.pl.path(PM, id), Exact: r.exact ? 'Yes' : 'No', ExtraDoors: r.extra.map(d => d.name).join('; '), MissingDoors: r.missing.map(d => d.name).join('; ') });
-      return ['PermissionsByPlace.csv', AX.toCSV(['AxTraxGroup', 'Schedule', 'QumulexGroupID', 'Place', 'Exact', 'ExtraDoors', 'MissingDoors'], rows)];
+        Place: AX.pl.path(PM, id), QumulexSchedule: r.group.qx.kind === 'always' ? 'Always (built-in)' : r.group.qx.kind === 'never' ? 'Never (no hours) - skip' : r.group.schedule + ' (create)',
+        Exact: r.exact ? 'Yes' : 'No', ExtraDoors: r.extra.map(d => d.name).join('; '), MissingDoors: r.missing.map(d => d.name).join('; ') });
+      return ['PermissionsByPlace.csv', AX.toCSV(['AxTraxGroup', 'Schedule', 'QumulexSchedule', 'QumulexGroupID', 'Place', 'Exact', 'ExtraDoors', 'MissingDoors'], rows)];
     },
   };
   const one = k => { const [n, t] = OUT[k](); save(srcName + '-' + n, t); };
@@ -1764,7 +1777,8 @@ if (typeof module !== 'undefined') module.exports = AX;
       const G = AX.placeGrants(PM);
       H('Qumulex permissions to create');
       T('Each row is one permission: Group + Place + Schedule. A permission on a place opens every door whose To place is that place or anything under it.', 9, false, [90, 96, 104]); y += 4;
-      table(['AxTrax group', 'Qumulex group', 'Place', 'Schedule', 'Result'], G.flatMap(r => r.places.map((id, k) => [r.group.name, groupMap[r.group.groupId] || '', AX.pl.path(PM, id), r.group.schedule,
+      table(['AxTrax group', 'Qumulex group', 'Place', 'Schedule', 'Result'], G.flatMap(r => r.places.map((id, k) => [r.group.name, groupMap[r.group.groupId] || '', AX.pl.path(PM, id),
+        r.group.qx.kind === 'always' ? 'Always (built-in)' : r.group.qx.kind === 'never' ? `${r.group.schedule}: no hours, skip` : `${r.group.schedule} (create)`,
         k ? '' : (r.exact ? `Exact (${r.group.doors.size} doors)` : `Opens ${r.extra.length} extra door(s): ${r.extra.slice(0, 5).map(d => d.name).join(', ')}`)])));
       H('Place tree');
       const rows = [];
@@ -1779,7 +1793,8 @@ if (typeof module !== 'undefined') module.exports = AX;
     }
     if (i.schedules) {
       H('Schedules (AxTrax time zones)');
-      table(['Time zone', 'Windows', 'Used by a group'], result.schedules.map(z => [z.name, z.text, z.used ? 'Yes' : 'No']));
+      table(['Time zone', 'Windows', 'Used by a group', 'In Qumulex'], result.schedules.map(z => [z.name, z.text, z.used ? 'Yes' : 'No',
+        z.qx.kind === 'create' ? (z.used ? 'Create in Qumulex' : 'Not needed (unused)') : z.qx.label]));
       if (result.holidays.length) { H('Holidays'); table(['Date', 'Holiday', 'Every year', 'Enabled'], result.holidays.map(h => [h.date, h.name, h.every, h.enabled])); }
     }
     if (i.hardware) {
