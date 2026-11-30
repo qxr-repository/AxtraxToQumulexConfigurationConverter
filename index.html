@@ -30,7 +30,12 @@ p{margin:0 0 12px;max-width:70ch}.mute{color:var(--mute)}
 .stat span{font-size:13px;color:var(--mute)}.stat.hl b{color:var(--acc)}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-weight:600;color:var(--mute);font-size:13px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th{font-weight:600;color:var(--mute);font-size:13px}
+/* alternating row shading for long lists */
+:root{--stripe:light-dark(#f3f4f6,#24272b)}
+tbody tr:nth-child(even) td{background:var(--stripe)}
+#perms>details{padding:2px 10px;border-radius:6px}#perms>details:nth-child(even of :not(.hide)){background:var(--stripe)}
+@media print{tbody tr:nth-child(even) td{background:#f3f4f6;-webkit-print-color-adjust:exact;print-color-adjust:exact}}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 input[type=text]{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%;min-width:140px}
 input:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 label.opt{display:flex;gap:10px;align-items:flex-start;margin:8px 0;cursor:pointer}label.opt input{width:20px;height:20px;margin-top:2px;accent-color:var(--acc)}
@@ -41,6 +46,7 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
 .tag.warn{color:var(--warn);border-color:currentColor}.tag.ok{color:var(--ok);border-color:currentColor}
 .scroll{overflow-x:auto}#err{color:var(--acc);font-weight:500}
 .hide{display:none}
+input.bad{border-color:var(--warn)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 30%,transparent)}
 /* Qumulex look (always dark, like the Qumulex web app) */
 .qx{--qbg:#1b1c1f;--qrow:#232427;--qline:#303237;--qink:#e6e7e9;--qmute:#a9adb4;--qsel:#2b5fae;--qsub:#3a3d43;--qblue:#2f7be0;
   background:var(--qbg);color:var(--qink);border:1px solid var(--qline);border-radius:6px;font-size:14px;color-scheme:dark}
@@ -91,6 +97,7 @@ label.block{margin-bottom:10px}
 textarea{font:inherit;font-size:14px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 select{font:inherit;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:40px}
 details summary{cursor:pointer;font-weight:500;min-height:32px}
+.usedby summary{font-weight:400;min-height:0;white-space:nowrap}.usedby[open] summary{margin-bottom:4px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
 @media print{#drop,.btns,input[type=file]{display:none}.card{break-inside:avoid}body{background:#fff}}
 </style>
@@ -126,6 +133,7 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
       <h2>2. Map access groups to Qumulex groups</h2>
       <p class="mute">Each AxTrax access group needs a Qumulex GroupID. Enter it exactly as it exists in Qumulex. Separate several groups with spaces. Leave the field blank to import those people with no group.</p>
       <div class="scroll"><table class="stack" id="groupTbl"></table></div>
+      <div id="mapWarn" class="hide" style="margin-top:12px"></div>
     </div>
 
     <div class="card" data-inc="groups hardware" id="placesCard">
@@ -177,13 +185,18 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
     <div class="card" data-inc="groups">
       <h2>Rebuild sheet: access groups</h2>
       <p class="mute">Use this to recreate each group's doors and schedule in Qumulex.</p>
+      <div class="btns hide" id="permsBar" style="margin:0 0 10px;align-items:center">
+        <input type="search" id="permsFind" placeholder="Find a group or door" style="flex:1 1 220px;font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)">
+        <button id="permsOpen">Expand all</button><button id="permsClose">Collapse all</button>
+        <span class="mute" id="permsCount"></span>
+      </div>
       <div id="perms"></div>
     </div>
 
     <div class="card" data-inc="people">
       <h2>4. People options</h2>
       <label class="opt"><input type="checkbox" id="optUnauth" checked><span>Skip people in the <b>Unauthorized</b> system group</span></label>
-      <label class="opt"><input type="checkbox" id="optExpired"><span>Skip people whose AxTrax valid-until date has passed (Qumulex can't import expiry dates, so anyone you keep stays active)</span></label>
+      <label class="opt"><input type="checkbox" id="optExpired" checked><span>Skip people who aren't valid in AxTrax today: valid-until date has passed, or valid-from date is still ahead. Qumulex can't import those dates, so keeping them would make them active now.</span></label>
       <label class="opt"><input type="checkbox" id="optDept" checked><span>Put the AxTrax department name in the Department column</span></label>
       <label class="opt"><input type="checkbox" id="optJob" checked><span>Put the AxTrax Position field in JobTitle</span></label>
     </div>
@@ -964,6 +977,21 @@ AX.loadTables = function (files) {
 };
 AX.DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Holidays'];
 AX.UNAUTH = '1000000';
+/* People keep only the access they had: if AxTrax groups share a Qumulex GroupID (or one maps to several),
+   each person gets every permission of every AxTrax group behind those IDs. List what anyone would gain. */
+AX.mappingGains = (groups, map) => {
+  const ids = g => String(map[g.id] || '').split(/\s+/).filter(Boolean);
+  const access = g => new Set(g.perms.map(p => p.door + '\u0000' + p.schedule));
+  const byId = new Map(); for (const g of groups) for (const t of ids(g)) { if (!byId.has(t)) byId.set(t, []); byId.get(t).push(g); }
+  const out = [];
+  for (const g of groups) {
+    if (!g.people) continue;
+    const own = access(g), gains = new Map();
+    for (const t of ids(g)) for (const o of byId.get(t)) if (o !== g) for (const k of access(o)) if (!own.has(k) && !gains.has(k)) gains.set(k, { via: t, from: o.name });
+    if (gains.size) out.push({ group: g, gains: [...gains].map(([k, v]) => { const [door, schedule] = k.split('\u0000'); return { door, schedule, ...v }; }) });
+  }
+  return out;
+};
 AX.defaultGroupId = (id, name) => id === AX.UNAUTH ? '' : String(name || '').trim().replace(/\s+/g, '_');
 
 /* Describe a time zone's windows as text, e.g. "Mon–Fri 06:30–22:00; Holidays 00:00–23:59" */
@@ -989,11 +1017,14 @@ AX.describeTZ = function (periods) {
 
 /* Qumulex has two built-in schedules: "Never" (no hours) and "Always" (every hour, every day).
    kind: 'never' = no hours, same as the built-in Never; 'always' = 24/7, use the built-in Always; 'create' = must be made in Qumulex */
-AX.qxSchedule = function (name, periods) {
+AX.qxSchedule = function (name, periods, hasHolidays) {
   if (!periods.length) return { kind: 'never', label: 'Same as built-in Never (no hours)' };
   const mins = t => { const m = String(t || '').match(/T(\d\d):(\d\d)/); return m ? +m[1] * 60 + +m[2] : 0; };
-  const full = [0, 1, 2, 3, 4, 5, 6].every(d => periods.some(p => +p.eDay === d && mins(p.tStart) === 0 && mins(p.tEnd) >= 23 * 60 + 59));
-  if (full) return { kind: 'always', label: 'Use built-in Always' };
+  const allDay = d => periods.some(p => +p.eDay === d && mins(p.tStart) === 0 && mins(p.tEnd) >= 23 * 60 + 59);
+  const full = [0, 1, 2, 3, 4, 5, 6].every(allDay);
+  // AxTrax uses the Holiday row (eDay 7) on holidays: 24/7 with no holiday hours is not the same as Always.
+  if (full && (!hasHolidays || allDay(7))) return { kind: 'always', label: 'Use built-in Always' };
+  if (full) return { kind: 'create', label: 'Create in Qumulex: every day, all day, but not on holidays (Always would add holiday access)' };
   return { kind: 'create', label: `Create in Qumulex` };
 };
 /* Panel model. Qumulex supports only the AC-825IP, so anything else is swapped for one.
@@ -1139,6 +1170,12 @@ AX.build = function (t, opts) {
 
     if (opts.skipUnauth && e.IdAccessGroup === AX.UNAUTH) { s.skippedUnauth++; continue; }
     const expired = e.bValidDate === 'True' && e.dtStopDate && e.dtStopDate.slice(0, 10) < today;
+    const notYet = e.bValidDate === 'True' && e.dtStartDate && e.dtStartDate.slice(0, 10) > today;
+    if (notYet) {   // Qumulex can't import a start date, so importing them now would give access early
+      s.notYet = (s.notYet || 0) + 1;
+      if (opts.skipExpired) { s.skippedExpired++; R('Skipped: not valid yet', 'Valid from ' + e.dtStartDate.slice(0, 10) + '. Add them in Qumulex on that date.'); continue; }
+      R('Check: not valid yet', 'Valid from ' + e.dtStartDate.slice(0, 10) + ' in AxTrax, but Qumulex will make them active now.');
+    }
     if (expired) {
       s.expired++;
       if (opts.skipExpired) { s.skippedExpired++; R('Skipped: expired', 'Valid until ' + e.dtStopDate.slice(0, 10)); continue; }
@@ -1166,7 +1203,7 @@ AX.build = function (t, opts) {
   const groupList = T('tblAccessGroup').map(g => ({ id: g.IdAccessGroup, name: g.tDescAccessGroup, people: groupPeople[g.IdAccessGroup] || 0,
     perms: permByGroup[g.IdAccessGroup] || [], qid: qGroup(g.IdAccessGroup) }));
   const schedules = T('tblTimezone').map(z => ({ id: z.IdTimezone, name: z.tDescTimezone, text: tzText(z.IdTimezone),
-    used: usedTZ.has(z.IdTimezone), qx: AX.qxSchedule(z.tDescTimezone, periods[z.IdTimezone] || []) }));
+    used: usedTZ.has(z.IdTimezone), qx: AX.qxSchedule(z.tDescTimezone, periods[z.IdTimezone] || [], T('tblHolidays').length > 0) }));
   const holidays = T('tblHolidays').map(h => ({ date: (h.dtDate || '').slice(0, 10), name: h.tDescHoliday,
     every: h.bEvery === 'True' ? 'Yes' : 'No', enabled: h.bEnabledHoliday === 'True' ? 'Yes' : 'No' }));
   /* Inputs, outputs and panel automations beyond the doors. AxTrax names door I/O "...\\Door 1 REX" / "...\\Output 1A";
@@ -1269,7 +1306,7 @@ AX.buildPlaceModel = function (t, opts = {}) {
   const groups = Object.entries(ruleDoors).map(([k, r]) => ({ id: k, groupId: r.groupId, tz: r.tz, schedule: tzName[r.tz] || r.tz, groupName: gName[r.groupId] || r.groupId,
     name: tzPerGroup[r.groupId].size > 1 ? `${gName[r.groupId] || r.groupId} (${tzName[r.tz] || r.tz})` : (gName[r.groupId] || r.groupId), doors: r.doors,
     people: groupPeople[r.groupId] || 0,
-    emptySchedule: !(tzHasWindows[r.tz]), qx: AX.qxSchedule(tzName[r.tz], tzPeriods[r.tz] || []) }))
+    emptySchedule: !(tzHasWindows[r.tz]), qx: AX.qxSchedule(tzName[r.tz], tzPeriods[r.tz] || [], T('tblHolidays').length > 0) }))
     .sort((a, b) => (groupTotal[b.groupId] - groupTotal[a.groupId]) || a.groupName.localeCompare(b.groupName) || b.doors.size - a.doors.size || a.schedule.localeCompare(b.schedule));
   const allDoors = T('tblDoor').length, partial = groups.filter(g => g.doors.size < allDoors);
   const groupsOfDoor = d => groups.filter(g => g.doors.has(d)).map(g => g.name);
@@ -1317,13 +1354,16 @@ AX.pl = {
 };
 /* Translate each AxTrax access group into the fewest Qumulex place grants.
    Start at each door's To place and climb while the parent still opens only doors the group may use. */
-AX.placeGrants = function (m) {
+AX.placeGrants = function (m, raw) {
   const by = AX.pl.byId(m), under = {};
   const doorsUnderSet = id => under[id] || (under[id] = new Set(AX.pl.doorsUnder(m, id).map(d => d.id)));
   return m.groups.map(g => {
     const grants = new Set();
     for (const d of m.doors.filter(x => g.doors.has(x.id))) {
       let t = d.to; if (!by[t]) continue;
+      // Never grant more than AxTrax did: if the door's own place also opens doors this group doesn't have,
+      // the door is withheld (listed as missing) instead of granting the place.
+      if (!raw && ![...doorsUnderSet(t)].every(x => g.doors.has(x))) continue;
       while (by[t].parent && [...doorsUnderSet(by[t].parent)].every(x => g.doors.has(x))) t = by[t].parent;
       grants.add(t);
     }
@@ -1331,7 +1371,7 @@ AX.placeGrants = function (m) {
     const opened = new Set(top.flatMap(id => [...doorsUnderSet(id)]));
     const extra = m.doors.filter(d => opened.has(d.id) && !g.doors.has(d.id));
     const missing = m.doors.filter(d => g.doors.has(d.id) && !opened.has(d.id));
-    return { group: g, places: top, extra, missing, exact: !extra.length && !missing.length };
+    return { group: g, places: top, extra, missing, withheld: missing, exact: !extra.length && !missing.length };
   });
 };
 /* Split any place whose doors are used by different sets of groups into child places,
@@ -1383,7 +1423,7 @@ AX.splitBySignature = function (m) {
   // inner one, so move the outer place's own doors into a child; the grant then skips the inner place.
   for (let round = 0; round < 10; round++) {
     let changed = false;
-    for (const r of AX.placeGrants(m)) {
+    for (const r of AX.placeGrants(m, true)) {
       if (r.exact) continue;
       for (const gid of r.places) {
         const g = m.places.find(p => p.id === gid);
@@ -1612,7 +1652,10 @@ if (typeof module !== 'undefined') module.exports = AX;
       }
       $('incNote').textContent = missing.length ? 'Not in this export: ' + missing.join(', ') + '.' : '';
       groupMap = {};
-      for (const g of tables.tblAccessGroup || []) groupMap[g.IdAccessGroup] = AX.defaultGroupId(g.IdAccessGroup, g.tDescAccessGroup);
+      { const seen = new Set();
+        for (const g of tables.tblAccessGroup || []) { let v = AX.defaultGroupId(g.IdAccessGroup, g.tDescAccessGroup), k = 2;
+          if (v) { const base = v; while (seen.has(v.toLowerCase())) v = base + '_' + k++; seen.add(v.toLowerCase()); }
+          groupMap[g.IdAccessGroup] = v; } }
       render(true);
       $('out').classList.remove('hide');
     } catch (e) { $('err').textContent = 'Could not read that file: ' + e.message; }
@@ -1637,11 +1680,22 @@ if (typeof module !== 'undefined') module.exports = AX;
     const parts = [];
     if (i.people) parts.push(`${s.imported.toLocaleString()} people, ${s.cardsActive.toLocaleString()} active cards.` +
       (s.skippedUnauth ? ` ${s.skippedUnauth} Unauthorized-group people skipped.` : '') +
-      (s.skippedExpired ? ` ${s.skippedExpired} expired people skipped.` : '') +
+      (s.skippedExpired ? ` ${s.skippedExpired} people skipped because they are not valid in AxTrax today (expired or not started).` : '') +
       (s.noGroup ? ` <span class="tag warn">${s.noGroup} people have no Qumulex group</span>` : ''));
     if (i.hardware && result.swap.oldCount) parts.push(`<span class="tag warn">${result.swap.oldCount} of ${result.swap.total} panels need swapping for AC-825IP</span>`);
     if (!i.people && !i.groups && !i.schedules && !i.hardware) parts.push('Nothing selected to bring over.');
+    const mg = i.groups || i.people ? AX.mappingGains(result.groups, groupMap) : [];
+    if (mg.length) parts.push(`<span class="tag warn">${mg.length} group${mg.length === 1 ? '' : 's'} would gain doors through shared Qumulex GroupIDs</span>`);
     $('sumLine').innerHTML = parts.join(' ');
+    $('mapWarn').classList.toggle('hide', !mg.length);
+    $('mapWarn').innerHTML = mg.length ? `<p class="warn-t"><b>Shared GroupIDs would give people doors they didn't have in AxTrax.</b> Give these groups their own GroupID, or make sure the groups sharing one have exactly the same doors and schedules.</p><ul>` +
+      mg.map(m => `<li><b>${esc(m.group.name)}</b> (${m.group.people} ${m.group.people === 1 ? 'person' : 'people'}) would gain ${m.gains.length} door${m.gains.length === 1 ? '' : 's'} from ${esc([...new Set(m.gains.map(x => x.from))].join(', '))} via <code>${esc([...new Set(m.gains.map(x => x.via))].join(' '))}</code>: ${esc(m.gains.slice(0, 5).map(x => x.door + (x.schedule ? ' (' + x.schedule + ')' : '')).join(', '))}${m.gains.length > 5 ? '…' : ''}</li>`).join('') + '</ul>' +
+      `<div class="btns" style="margin-top:6px"><button id="mapFix">Give each of these groups its own GroupID</button></div>` : '';
+    if (mg.length) $('mapFix').onclick = () => { const used = new Set(Object.values(groupMap).flatMap(v => String(v).split(/\s+/)).map(v => v.toLowerCase()));
+      for (const m of mg) { const base = AX.defaultGroupId(m.group.id, m.group.name) || 'Group_' + m.group.id; let v = base, k = 2; while (used.has(v.toLowerCase())) v = base + '_' + k++; used.add(v.toLowerCase()); groupMap[m.group.id] = v;
+        const inp = $('groupTbl').querySelector(`input[data-g="${CSS.escape(String(m.group.id))}"]`); if (inp) inp.value = v; }
+      render(false); };
+    for (const inp of $('groupTbl').querySelectorAll('input')) inp.classList.toggle('bad', mg.some(m => String(m.group.id) === inp.dataset.g));
     applyInclude();
     if (PM && !full) plDrawCheck();
 
@@ -1652,7 +1706,11 @@ if (typeof module !== 'undefined') module.exports = AX;
           `<td><input type="text" data-g="${esc(g.id)}" value="${esc(groupMap[g.id] || '')}" aria-label="Qumulex GroupID for ${esc(g.name)}"></td></tr>`).join('') + '</tbody>';
       for (const inp of $('groupTbl').querySelectorAll('input')) inp.addEventListener('input', () => { groupMap[inp.dataset.g] = inp.value; render(false); });
 
-      $('perms').innerHTML = result.groups.filter(g => g.perms.length || g.people).map(g => {
+      const shownGroups = result.groups.filter(g => g.perms.length || g.people), openAll = shownGroups.length <= 5;
+      $('permsBar').classList.toggle('hide', openAll);
+      $('permsCount').textContent = `${shownGroups.length} groups. Open one to see its doors and schedule.`;
+      $('permsFind').value = '';
+      $('perms').innerHTML = shownGroups.map(g => {
         const bySched = {};
         for (const p of g.perms) (bySched[p.schedule + '\u0000' + p.scheduleText] = bySched[p.schedule + '\u0000' + p.scheduleText] || []).push(p);
         const body = g.perms.length ? Object.entries(bySched).map(([k, ps]) => {
@@ -1660,7 +1718,9 @@ if (typeof module !== 'undefined') module.exports = AX;
           return `<p><b>${esc(sn)}</b>: ${esc(st)}</p><div class="scroll"><table class="stack"><thead><tr><th>Door</th><th>Panel</th><th>Reader</th></tr></thead><tbody>` +
             ps.map(p => `<tr><td>${esc(p.door)}</td><td>${esc(p.panel)}</td><td>${esc(p.reader)}</td></tr>`).join('') + '</tbody></table></div>';
         }).join('') : '<p class="mute">No doors assigned in AxTrax.</p>';
-        return `<details${g.perms.length ? ' open' : ''}><summary>${esc(g.name)} <span class="tag">${g.people} people</span> <span class="tag">${new Set(g.perms.map(p => p.door)).size} doors</span></summary>${body}</details>`;
+        const scheds = [...new Set(g.perms.map(p => p.schedule))];
+        return `<details${openAll && g.perms.length ? ' open' : ''}><summary>${esc(g.name)} <span class="tag">${g.people} ${g.people === 1 ? 'person' : 'people'}</span> <span class="tag">${new Set(g.perms.map(p => p.door)).size} doors</span>` +
+          (scheds.length ? ` <span class="mute" style="font-weight:400">${esc(scheds.slice(0, 3).join(', '))}${scheds.length > 3 ? ` +${scheds.length - 3}` : ''}</span>` : '') + `</summary>${body}</details>`;
       }).join('');
 
       $('tzTbl').innerHTML = '<thead><tr><th>Time zone</th><th>Windows</th><th>Used by a group</th><th>In Qumulex</th></tr></thead><tbody>' +
@@ -1766,8 +1826,11 @@ if (typeof module !== 'undefined') module.exports = AX;
   }
   const plAdd = (name, parent) => { const c = { id: 'p' + (++PM.seq), name, type: 'area', parent: parent || null, source: 'Added' }; PM.places.push(c); return c; };
   const pickBtn = (d, k) => { const p = P(d[k]) || {}; return `<button class="qx-pick" data-d="${esc(d.id)}" data-k="${k}" aria-label="${k === 'from' ? 'Goes From' : 'To'}: ${esc(p.name || 'none')}" title="${esc(p.id ? AX.pl.path(PM, p.id) : '')}">${ICON[p.type] || ICON.area}<span class="nm">${esc(p.name || 'Choose a place')}</span><span class="chev">⌄</span></button>`; };
+  // "Used by" collapses to a count once a door has more than 3 groups; click to see them all.
+  const usedBy = d => { const gs = (d.groups || '').split(', ').filter(Boolean);
+    return gs.length <= 3 ? esc(gs.join(', ')) : `<details class="usedby"><summary title="${esc(gs.join(', '))}">${gs.length} groups</summary>${esc(gs.join(', '))}</details>`; };
   const doorRow = d => `<tr><td>${esc(d.name)}${d.label && d.label !== d.name ? `<br><span class="mute">${esc(d.label)}</span>` : ''}</td><td>${esc(d.panel)} <span class="mute">#${esc(d.number)}</span></td>` +
-    `<td>${esc(d.groups || '')}</td><td>${pickBtn(d, 'from')}</td><td>${pickBtn(d, 'to')}</td><td><span class="tag">${esc(d.source)}</span></td></tr>`;
+    `<td>${usedBy(d)}</td><td>${pickBtn(d, 'from')}</td><td>${pickBtn(d, 'to')}</td><td><span class="tag">${esc(d.source)}</span></td></tr>`;
   function plDrawDoors() {
     const head = '<thead><tr><th>Door</th><th>Panel</th><th>Used by</th><th>Goes From</th><th>To</th><th>Source</th></tr></thead><tbody>';
     const used = PM.doors.filter(d => d.inUse), spare = PM.doors.filter(d => !d.inUse);
@@ -1783,14 +1846,15 @@ if (typeof module !== 'undefined') module.exports = AX;
     const groupsLine = `<b>${nGroups}</b> AxTrax group${nGroups === 1 ? '' : 's'} with doors become${nGroups === 1 ? 's' : ''} ${nGroups} Qumulex group${nGroups === 1 ? '' : 's'}` +
       (G.length !== nGroups ? ` (${G.length} group + schedule combinations, because some groups use more than one schedule)` : '') + '. ';
     $('plCheckSum').innerHTML = groupsLine + (bad.length
-      ? `<span class="warn-t"><b>${bad.length}</b> would open doors they can't open in AxTrax.</span> Use <b>Re-run split by access</b>, or move those doors to their own places.`
-      : `<span class="ok-t">Every one matches AxTrax exactly.</span>`);
+      ? `<span class="warn-t"><b>${bad.length}</b> can't be matched exactly, so ${bad.reduce((a, r) => a + r.missing.length, 0)} of their doors are left out rather than giving anyone a door they didn't have in AxTrax.</span> Use <b>Re-run split by access</b>, or give those doors their own places, to bring them back.`
+      : `<span class="ok-t">Every one matches AxTrax exactly: nobody gains or loses a door.</span>`);
     // one row per Qumulex permission: Group + Place + Schedule
     $('plCheck').innerHTML = '<thead><tr><th>AxTrax group</th><th>Qumulex group</th><th>Place</th><th>Schedule</th><th>Result</th></tr></thead><tbody>' +
       G.map(r => {
         const empty = r.group.qx.kind === 'never' ? `<br><span class="tag warn">No hours, same as Never: can be skipped</span>` : '';
-        const res = (r.exact ? `<span class="tag ok">Exact: ${r.group.doors.size} door${r.group.doors.size === 1 ? '' : 's'}</span>` :
-          `<span class="tag warn">Opens ${r.extra.length} extra door${r.extra.length === 1 ? '' : 's'}</span><br><span class="mute">${esc(r.extra.slice(0, 6).map(d => d.name).join(', '))}${r.extra.length > 6 ? '…' : ''}</span>`) + empty;
+        const res = (r.exact ? `<span class="tag ok" title="These Qumulex permissions open exactly the doors this group opens in AxTrax: none extra, none missing.">Same ${r.group.doors.size} door${r.group.doors.size === 1 ? '' : 's'} as AxTrax</span>` :
+          `<span class="tag warn" title="Granting these doors would also open doors this group can't open in AxTrax, so they are left out. Note them for the customer, or split the places so they can be granted on their own.">Left out: ${r.missing.length} of ${r.group.doors.size} door${r.group.doors.size === 1 ? '' : 's'}</span><br><span class="mute">${esc(r.missing.slice(0, 6).map(d => d.name).join(', '))}${r.missing.length > 6 ? '…' : ''}</span>`) + empty;
+        if (!r.places.length) return `<tr><td>${esc(r.group.name)}</td><td>${esc(groupMap[r.group.groupId] || '')}</td><td><span class="mute">(no permission)</span></td><td>${esc(r.group.schedule)}</td><td>${res}</td></tr>`;
         return r.places.map((id, i) => `<tr><td>${esc(r.group.name)}${r.places.length > 1 ? ` <span class="mute">(${i + 1} of ${r.places.length})</span>` : ''}</td>` +
           `<td>${esc(groupMap[r.group.groupId] || '')}</td><td><span title="${esc(AX.pl.path(PM, id))}">${esc(P(id).name)}</span></td><td>${esc(r.group.schedule)}${r.group.qx.kind === 'always' && r.group.schedule.toLowerCase() !== 'always' ? ' <span class="mute">(= Always)</span>' : ''}${r.group.qx.kind === 'create' ? ' <span class="mute">(create)</span>' : ''}</td>` +
           `<td>${i === 0 ? res : ''}</td></tr>`).join('');
@@ -1803,7 +1867,12 @@ if (typeof module !== 'undefined') module.exports = AX;
       (mk.length ? ` Schedules to create in Qumulex first: ${esc(mk.join(', '))}.` : ' Every schedule used is a Qumulex built-in.') + '</span>';
   }
   function plDraw() { if (!PM) return;
-    $('plSplitNote').textContent = PM.splitMade ? `Places were split by access (${PM.splitMade} added) so every AxTrax group can be given exactly its doors. Rename them to something the customer recognizes.` : '';
+    // A manual change (door pickers, moved places, an applied answer) must never give a group a door it didn't have.
+    // If one would, split the places again; anything still unmatched is left out and listed in the check.
+    let resplit = 0;
+    if (AX.placeGrants(PM, true).some(r => r.extra.length)) { resplit = AX.splitByAccess(PM); PM.splitMade = (PM.splitMade || 0) + resplit; }
+    $('plSplitNote').textContent = (resplit ? `That change would have given some groups doors they don't have in AxTrax, so the places were split again (${resplit} added). ` : '') +
+      (PM.splitMade ? `Places were split by access (${PM.splitMade} added) so every AxTrax group can be given exactly its doors. Rename them to something the customer recognizes.` : '');
     plDrawTree(); plDrawDetail(); plDrawDoors(); plDrawCheck(); }
 
   // tree interaction (manage)
@@ -1820,6 +1889,14 @@ if (typeof module !== 'undefined') module.exports = AX;
   $('qxSplit').addEventListener('click', () => { const n = AX.splitByAccess(PM); plDraw(); $('plApplyMsg').textContent = n ? `Added ${n} place${n === 1 ? '' : 's'} so each group can be given exactly its doors. Rename them to something the customer recognizes.` : 'Nothing to split: every place already holds doors used by the same groups.'; });
   $('plWords').value = AX.DEFAULT_ROOM_WORDS.join(', ');
   $('plRebuild').addEventListener('click', () => { plInit(); $('plApplyMsg').textContent = ''; });
+  $('permsOpen').addEventListener('click', () => document.querySelectorAll('#perms details:not(.hide)').forEach(d => d.open = true));
+  $('permsClose').addEventListener('click', () => document.querySelectorAll('#perms details').forEach(d => d.open = false));
+  $('permsFind').addEventListener('input', () => {
+    const q = $('permsFind').value.trim().toLowerCase();
+    document.querySelectorAll('#perms details').forEach(d => {
+      const hit = !q || d.textContent.toLowerCase().includes(q);
+      d.classList.toggle('hide', !hit); d.open = !!q && hit; });
+  });
   for (const id of ['swapBuilding', 'swapInplace', 'swapMax']) $(id).addEventListener('change', swapDraw);
   for (const id of ['plSitePerNet', 'plSkipEmpty']) $(id).addEventListener('change', () => { plInit(); $('plApplyMsg').textContent = 'Places rebuilt with the new option.'; });
 
@@ -1962,10 +2039,10 @@ if (typeof module !== 'undefined') module.exports = AX;
       PM.doors.map(d => ({ Panel: d.panel, DoorNumber: d.number, Door: d.name, Readers: d.readers, UsedBy: d.groups, GoesFrom: AX.pl.path(PM, d.from), To: AX.pl.path(PM, d.to), Source: d.source })))],
     placePerms: () => {
       const rows = [];
-      for (const r of AX.placeGrants(PM)) for (const id of r.places) rows.push({ AxTraxGroup: r.group.name, Schedule: r.group.schedule, QumulexGroupID: groupMap[r.group.groupId] || '',
-        Place: AX.pl.path(PM, id), QumulexSchedule: r.group.qx.kind === 'always' ? 'Always (built-in)' : r.group.qx.kind === 'never' ? 'Never (no hours) - skip' : r.group.schedule + ' (create)',
-        Exact: r.exact ? 'Yes' : 'No', ExtraDoors: r.extra.map(d => d.name).join('; '), MissingDoors: r.missing.map(d => d.name).join('; ') });
-      return ['PermissionsByPlace.csv', AX.toCSV(['AxTraxGroup', 'Schedule', 'QumulexSchedule', 'QumulexGroupID', 'Place', 'Exact', 'ExtraDoors', 'MissingDoors'], rows)];
+      for (const r of AX.placeGrants(PM)) for (const id of (r.places.length ? r.places : [null])) rows.push({ AxTraxGroup: r.group.name, Schedule: r.group.schedule, QumulexGroupID: groupMap[r.group.groupId] || '',
+        Place: id ? AX.pl.path(PM, id) : '(no permission)', QumulexSchedule: r.group.qx.kind === 'always' ? 'Always (built-in)' : r.group.qx.kind === 'never' ? 'Never (no hours) - skip' : r.group.schedule + ' (create)',
+        MatchesAxTrax: r.exact ? 'Yes' : 'No', LeftOutDoors: r.missing.map(d => d.name).join('; ') });
+      return ['PermissionsByPlace.csv', AX.toCSV(['AxTraxGroup', 'Schedule', 'QumulexSchedule', 'QumulexGroupID', 'Place', 'MatchesAxTrax', 'LeftOutDoors'], rows)];
     },
   };
   const one = k => { const [n, t] = OUT[k](); save(srcName + '-' + n, t); };
@@ -2034,6 +2111,7 @@ if (typeof module !== 'undefined') module.exports = AX;
     const sum = [];
     if (i.people) sum.push(['People to import', s.imported], ['Active cards', s.cardsActive], ['Inactive cards left out', s.cardsInactive], ['People with no active card', s.noCard], ['People with a PIN (not importable yet)', s.pins]);
     if (i.hardware) sum.push(['Panels', result.panels.length], ['Doors', result.doors.length]);
+    { const mg = AX.mappingGains(result.groups, groupMap); if (mg.length) sum.push(['WARNING: shared GroupIDs', `${mg.length} group(s) would gain doors they don't have in AxTrax: ${mg.map(m => m.group.name).join(', ')}. Fix the GroupIDs before importing.`]); }
     if (PM && (i.groups || i.hardware)) { const G = AX.placeGrants(PM); sum.push(['Qumulex permissions to create', G.reduce((a, r) => a + r.places.length, 0)], ['Group permissions that match AxTrax exactly', `${G.filter(r => r.exact).length} of ${G.length}`]); }
     table(['Item', 'Value'], sum.map(r => [r[0], String(r[1])]), { columnStyles: { 1: { halign: 'right', cellWidth: 120 } } });
     if (i.groups || i.people) {
@@ -2044,9 +2122,9 @@ if (typeof module !== 'undefined') module.exports = AX;
       const G = AX.placeGrants(PM);
       H('Qumulex permissions to create');
       T('Each row is one permission: Group + Place + Schedule. A permission on a place opens every door whose To place is that place or anything under it.', 9, false, [90, 96, 104]); y += 4;
-      table(['AxTrax group', 'Qumulex group', 'Place', 'Schedule', 'Result'], G.flatMap(r => r.places.map((id, k) => [r.group.name, groupMap[r.group.groupId] || '', AX.pl.path(PM, id),
+      table(['AxTrax group', 'Qumulex group', 'Place', 'Schedule', 'Result'], G.flatMap(r => (r.places.length ? r.places : [null]).map((id, k) => [r.group.name, groupMap[r.group.groupId] || '', id ? AX.pl.path(PM, id) : '(no permission)',
         r.group.qx.kind === 'always' ? 'Always (built-in)' : r.group.qx.kind === 'never' ? `${r.group.schedule}: no hours, skip` : `${r.group.schedule} (create)`,
-        k ? '' : (r.exact ? `Exact (${r.group.doors.size} doors)` : `Opens ${r.extra.length} extra door(s): ${r.extra.slice(0, 5).map(d => d.name).join(', ')}`)])));
+        k ? '' : (r.exact ? `Same ${r.group.doors.size} doors as AxTrax` : `Left out ${r.missing.length} of ${r.group.doors.size} doors (no extra access given): ${r.missing.slice(0, 5).map(d => d.name).join(', ')}`)])));
       H('Place tree');
       const rows = [];
       const walk = (id, depth) => { for (const p of PM.places.filter(x => x.parent === id).sort((a, b) => (a.type === 'area') - (b.type === 'area') || a.name.localeCompare(b.name))) {
