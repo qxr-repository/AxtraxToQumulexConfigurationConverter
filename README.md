@@ -6,17 +6,39 @@ Moves an AxTraxNG or AxTraxPro site to Qumulex. It produces a people import file
 
 ## How it works
 
-1. **Export** the AxTrax data with `Get-AxTraxCoreData.ps1`. The script only reads from the AxTrax database and never changes it. It can export from:
-   - the live AxTrax SQL database on the customer's server, or
-   - a customer's AxTrax backup (`.bak`), restored temporarily on a support lab machine and deleted afterwards.
-2. **Convert** by dropping the resulting `AxTraxCoreData.zip` onto the converter page. Everything runs in the browser, and no data is uploaded anywhere.
+1. **Get the AxTrax data**, in either of two ways:
+   - **Easiest:** the customer's normal AxTrax database backup (`.bak`). Drop it straight onto the page; no SQL Server or script is needed.
+   - **Or:** run `Get-AxTraxCoreData.ps1` against the live AxTrax database. It produces `AxTraxCoreData.zip`, which you drop onto the page.
+2. **Choose what to bring over:** people and cards, access groups and permissions, schedules and holidays, panels and doors. All four are on by default.
 3. **Download** what you need:
    - Qumulex import CSV (`CardValue, FirstName, LastName, Suffix, Salutation, JobTitle, Department, EmployeeID, LicensePlate, GroupID`)
    - Review list (inactive cards, people with no card, expired users, duplicate names)
    - Permissions sheet (group, door, schedule windows)
    - Panels and doors (IP, port, firmware, door names)
 
-## Running the export
+Everything runs in the browser tab. No customer data is uploaded anywhere.
+
+## Reading a `.bak` directly
+
+The page reads the database pages inside a standard SQL Server full backup and decodes the AxTrax tables itself, using SQL Server's own catalog to find each table and column.
+
+**It handles:**
+- AxTraxNG and AxTraxPro databases
+- backups from SQL Server 2017, 2019, 2022 and 2025
+- backups made with checksums
+- several backups appended to one file (the newest is used)
+- tables with and without primary keys
+- deleted and edited rows
+- columns that were altered, dropped, or added later with a default value
+- multi-GB files, which are read in chunks
+
+**It refuses, with a clear message:**
+- **Compressed backups:** restore them with `Get-AxTraxCoreData.ps1 -BackupFile` instead. SQL Server Express can't make compressed backups, so AxTrax backups normally aren't compressed.
+- **Differential and transaction-log backups:** these don't hold the whole database. Use a full backup.
+
+**Not decoded:** long-text fields (`text`/`ntext`, such as the AxTrax address and notes fields) and binary data (photos, templates). None of these are used for Qumulex.
+
+## Running the export script (alternative to the `.bak`)
 
 Copy `Get-AxTraxCoreData.ps1` to `C:\AxTraxDiscovery\`, open PowerShell as Administrator, and run:
 
@@ -27,7 +49,7 @@ Unblock-File "C:\AxTraxDiscovery\Get-AxTraxCoreData.ps1"
 # Live database on this server
 & "C:\AxTraxDiscovery\Get-AxTraxCoreData.ps1"
 
-# From a customer's backup file (run on a machine with SQL Server the same version as the backup's or newer)
+# A backup the page can't read (e.g. compressed): restore it temporarily on a machine with SQL Server
 & "C:\AxTraxDiscovery\Get-AxTraxCoreData.ps1" -BackupFile "C:\AxTraxDiscovery\Backup_AxTrax1.bak"
 
 # Only some categories (e.g. no people or cards)
@@ -54,7 +76,21 @@ The export never includes photos, fingerprint or face templates, or any password
 - Qumulex can't import PINs or expiry dates yet. The review list flags PIN holders and anyone whose AxTrax valid-until date has passed.
 - AxTrax access groups are mapped to Qumulex GroupIDs on the page. Several groups go in one field, separated by spaces.
 
-## Tested against
+## How the `.bak` reader was tested
 
-- AxTraxPro 28.1.2.12 (SQL Server 2025 Express)
-- AxTraxNG `AxTrax1` backup (SQL Server 2019). Its output matched the AxTraxPro export of the same site row for row.
+Each test compares every row and column the reader decodes against what SQL Server itself returns for the same database.
+
+| Backup | SQL Server | Tables | Rows | Differences |
+| --- | --- | --- | --- | --- |
+| Real AxTraxNG site backup | 2019 | 189 | 13,830 | 0 |
+| Same database, re-backed-up | 2022 | 189 | 13,830 | 0 |
+| Stress test: deletes, +60k rows, page splits, altered/dropped/added columns, heap with forwarded rows, 300k-row log table (88 MB) | 2022 | 190 | 378,109 | 0 |
+| Columns added with defaults of 12 data types; backup with checksums | 2022 | 189 | 13,831 | 0 |
+| AxTrax tables rebuilt from scratch, with deletes and added defaults | 2017 | 18 | 2,679 | 0 |
+| Same, on SQL Server 2019 | 2019 | 18 | 2,679 | 0 |
+| Full AxTraxPro schema, people table without a primary key | 2025 | 204 | 2,883 | 0 |
+| Two full backups appended to one file | 2025 | 204 | 2,575 | 0 |
+
+End to end, dropping the real AxTraxNG backup on the page produces the same import file (896 rows), permissions sheet and review list as the AxTraxPro export zip of the same site. Compressed, differential and full-plus-differential files are all refused with the messages above.
+
+Not yet tested: backups made by SQL Server 2008–2016, which older AxTraxNG installs may use. The catalog layout the reader relies on is believed to be unchanged since SQL Server 2005, but treat the first few backups from older sites with care and check the counts on the page.

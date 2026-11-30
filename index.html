@@ -50,14 +50,15 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
 <body>
 <div class="wrap">
   <h1>AxTraxPro to Qumulex converter</h1>
-  <p class="mute">Drop the <code>AxTraxCoreData.zip</code> made by <code>Get-AxTraxCoreData.ps1</code>. Everything runs in this browser tab. No customer data is uploaded anywhere.</p>
+  <p class="mute">Drop an <b>AxTraxNG or AxTraxPro backup (.bak)</b>, or the <code>AxTraxCoreData.zip</code> made by <code>Get-AxTraxCoreData.ps1</code>. Everything runs in this browser tab. No customer data is uploaded anywhere.</p>
 
   <div id="drop" tabindex="0" role="button" aria-label="Choose AxTraxCoreData.zip">
-    <strong>Drop AxTraxCoreData.zip here</strong>
-    <span class="mute">or click to choose it (the extracted CSV files also work)</span>
-    <input id="file" type="file" accept=".zip,.csv" multiple class="hide">
+    <strong>Drop the AxTrax backup (.bak) or AxTraxCoreData.zip here</strong>
+    <span class="mute" id="dropSub">or click to choose a file</span>
+    <input id="file" type="file" accept=".zip,.csv,.bak" multiple class="hide">
   </div>
   <p id="err"></p>
+  <p id="srcInfo" class="mute"></p>
 
   <div id="out" class="hide">
     <div class="stats" id="stats"></div>
@@ -122,6 +123,276 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
     </div>
   </div>
 </div>
+
+<script id="bak">
+/* AxTrax .bak reader
+   Reads AxTrax tables straight out of an uncompressed SQL Server full backup (.bak),
+   with no SQL Server involved. Works in the browser and in Node.
+
+   Usage:  const r = await BAK.read(BAK.fromFile(file) | BAK.fromBytes(u8), { tables: [...], onProgress })
+   Result: { tables: { tblName: [ { column: 'text' | null } ] }, info, warnings }
+
+   How it works: a backup file is a container (Microsoft Tape Format) holding the database's
+   8 KB pages. We find every page header, read SQL Server's own catalog (allocation units,
+   rowsets, objects, columns, physical column layout) from those pages, then decode the rows
+   of the requested tables. Page Free Space (PFS) pages are used to ignore stale copies of
+   freed pages. Long text (text/ntext/image, MAX overflow) is not decoded.            */
+const BAK = (() => {
+  const PAGE = 8192, STEP = 512, CHUNK = 16 * 1024 * 1024;
+  const VALID_TYPES = new Set([1, 2, 3, 4, 8, 9, 10, 11, 13, 15, 16, 17]);
+  const DATA = 1, PFS = 11;
+
+  const fromBytes = u8 => ({ size: u8.length, read: async (off, len) => u8.subarray(off, Math.min(off + len, u8.length)) });
+  const fromFile = file => ({ size: file.size, name: file.name,
+    read: async (off, len) => new Uint8Array(await file.slice(off, Math.min(off + len, file.size)).arrayBuffer()) });
+
+  // ---------- Pass 1: find every page header ----------
+  async function scan(src, onProgress) {
+    const meta = new Map();                    // pid -> header summary + file offset
+    let dup = 0, otherFiles = 0; const setKinds = [];
+    for (let base = 0; base < src.size; base += CHUNK) {
+      const buf = await src.read(base, CHUNK + PAGE);
+      const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+      const lim = Math.min(CHUNK, buf.length - PAGE + 1);
+      for (let o = 0; o < lim; o += STEP) {
+        if (buf[o] === 0x53 && buf[o + 1] === 0x53 && buf[o + 2] === 0x45 && buf[o + 3] === 0x54) {   // 'SSET': 4 full, 2 copy-only, 8 differential, 0x10 log
+          setKinds.push(dv.getUint32(o + 52, true)); continue; }
+        if (buf[o] !== 1 || !VALID_TYPES.has(buf[o + 1])) continue;
+        const fid = dv.getUint16(o + 36, true);
+        if (fid !== 1) { if (fid > 2 && fid < 32 && buf[o + 1] === DATA) otherFiles++; continue; }
+        const slots = dv.getUint16(o + 22, true), freeData = dv.getUint16(o + 30, true);
+        if (freeData > PAGE || slots > 4096 || (slots && freeData < 96)) continue;
+        const pid = dv.getUint32(o + 32, true);
+        if (meta.has(pid)) dup++;
+        meta.set(pid, { off: base + o, type: buf[o + 1], level: buf[o + 3], idx: dv.getUint16(o + 6, true), prev: dv.getUint32(o + 8, true),
+          next: dv.getUint32(o + 16, true), slots, obj: dv.getUint32(o + 24, true), pid });
+      }
+      if (onProgress) onProgress(Math.min(1, (base + CHUNK) / src.size) * 0.8, 'Scanning backup');
+    }
+    return { meta, dup, otherFiles, setKinds };
+  }
+
+  // Load a set of pages, reading contiguous runs together
+  async function loadPages(src, metas, cache) {
+    const need = metas.filter(m => !cache.has(m.pid)).sort((a, b) => a.off - b.off);
+    for (let i = 0; i < need.length;) {
+      let j = i; while (j + 1 < need.length && need[j + 1].off === need[j].off + PAGE && (j - i) < 512) j++;
+      const buf = await src.read(need[i].off, (j - i + 1) * PAGE);
+      for (let k = i; k <= j; k++) cache.set(need[k].pid, buf.subarray((k - i) * PAGE, (k - i + 1) * PAGE));
+      i = j + 1;
+    }
+  }
+
+  // Parse every primary / forwarded record on one page
+  function records(pg) {
+    const dv = new DataView(pg.buffer, pg.byteOffset, PAGE), out = [];
+    const slots = dv.getUint16(22, true);
+    for (let s = 0; s < slots; s++) {
+      const r = dv.getUint16(PAGE - 2 * (s + 1), true);
+      if (r < 96 || r >= PAGE - 4) continue;
+      const sa = pg[r], rtype = (sa >> 1) & 7;
+      if (rtype !== 0 && rtype !== 1) continue;                  // skip forwarding stubs, ghosts, index rows
+      const fend = dv.getUint16(r + 2, true);
+      if (fend < 4 || r + fend + 2 > PAGE) continue;
+      const ncol = dv.getUint16(r + fend, true);
+      let p = r + fend + 2, nullmap = null;
+      if (sa & 0x10) { nullmap = pg.subarray(p, p + ((ncol + 7) >> 3)); p += (ncol + 7) >> 3; }
+      const vars = [];
+      if (sa & 0x20) {
+        const nv = dv.getUint16(p, true); p += 2; let start = p + 2 * nv;
+        for (let i = 0; i < nv; i++) { const e = dv.getUint16(p + 2 * i, true), end = r + (e & 0x7fff); vars.push({ start, end, complex: !!(e & 0x8000) }); start = end; }
+      }
+      out.push({ pg, dv, r, fend, ncol, nullmap, vars });
+    }
+    return out;
+  }
+
+  async function read(src, opts = {}) {
+    const onProgress = opts.onProgress, warnings = [];
+    const head = String.fromCharCode(...await src.read(0, 8));
+    if (head === 'MSSQLBAK') throw new Error('This backup was made with SQL Server backup compression, which this page cannot read. Restore it with the export script (-BackupFile) instead.');
+    if (head.slice(0, 4) !== 'TAPE') throw new Error('This is not a SQL Server backup (.bak) file.');
+    const { meta, dup, otherFiles, setKinds } = await scan(src, onProgress);
+    // Each backup set starts with an MTF "SSET" block; its attributes say what kind of backup it is
+    if (setKinds.some(k => k & 0x08)) throw new Error('This file contains a differential backup, which only holds recent changes. Use a full AxTrax backup.');
+    if (setKinds.some(k => k & 0x10)) throw new Error('This file contains a transaction log backup, not a full database backup. Use a full AxTrax backup.');
+    if (meta.size < 20) throw new Error('No readable database pages were found. The backup is probably compressed or encrypted; restore it with the export script instead.');
+    if (otherFiles > 8) warnings.push('The database has more than one data file; only the primary file was read.');
+    const cache = new Map();
+
+    // PFS: which pages are really allocated
+    const pfsPids = [...meta.values()].filter(m => m.type === PFS).map(m => m.pid);
+    await loadPages(src, pfsPids.map(p => meta.get(p)), cache);
+    let pfsMissing = 0;
+    const allocated = pid => {
+      const start = Math.floor(pid / 8088) * 8088, pg = cache.get(start || 1);     // PFS page n covers pages start .. start+8087
+      if (!pg || pg[1] !== PFS) { pfsMissing++; return true; }
+      const recOff = pg[PAGE - 2] | (pg[PAGE - 1] << 8);
+      return !!(pg[recOff + 4 + (pid - start)] & 0x40);
+    };
+
+    // Allocated leaf data pages, grouped by the (objId:indexId) stamp in their header
+    const bySig = new Map();
+    for (const m of meta.values()) {
+      if (m.type !== DATA || m.level !== 0 || !allocated(m.pid)) continue;
+      const k = m.obj + ':' + m.idx;
+      if (!bySig.has(k)) bySig.set(k, []);
+      bySig.get(k).push(m);
+    }
+    async function rowsOfSig(sig) {
+      const ps = bySig.get(sig) || [];
+      if (!ps.length) return [];
+      await loadPages(src, ps, cache);
+      const linked = ps.some(p => p.prev || p.next);
+      if (!linked) return ps.sort((a, b) => a.pid - b.pid).flatMap(p => records(cache.get(p.pid)));
+      const set = new Map(ps.map(p => [p.pid, p])), out = [], seen = new Set();
+      for (const s of ps.filter(p => p.prev === 0 || !set.has(p.prev))) {
+        let p = s; while (p && !seen.has(p.pid)) { seen.add(p.pid); out.push(...records(cache.get(p.pid))); p = set.get(p.next); }
+      }
+      return out;
+    }
+    const sysSig = (obj, idx) => obj + ':' + idx;
+    async function rowsOfAU(auid) {                              // auid = (indexId << 48) | (objId << 16)
+      const obj = Number((auid >> 16n) & 0xffffffffn), idx = Number(auid >> 48n);
+      if (bySig.has(obj + ':' + idx)) return rowsOfSig(obj + ':' + idx);
+      if (idx === 1 && bySig.has(obj + ':0')) return rowsOfSig(obj + ':0');   // databases upgraded from SQL 2000
+      return [];
+    }
+
+    // ---------- System catalog ----------
+    const rd = { i8: (d, o) => d.getBigInt64(o, true), i4: (d, o) => d.getInt32(o, true), i2: (d, o) => d.getInt16(o, true), u1: (d, o) => d.getUint8(o),
+      pg: (d, o) => d.getUint32(o, true), ch2: (d, o) => String.fromCharCode(d.getUint8(o), d.getUint8(o + 1)) };
+    const sz = { i8: 8, i4: 4, i2: 2, u1: 1, pg: 6, ch2: 2 };
+    const fixed = (rec, spec) => { let p = rec.r + 4; const o = {}; for (const [n, t] of spec) { o[n] = rd[t](rec.dv, p); p += sz[t]; } return o; };
+    const u16 = new TextDecoder('utf-16le'), cp1252 = new TextDecoder('windows-1252');
+    const nstr = (rec, i) => { const v = rec.vars[i]; return v ? u16.decode(rec.pg.subarray(v.start, v.end)) : null; };
+    const AUspec = [['auid', 'i8'], ['type', 'u1'], ['ownerid', 'i8']];
+    const RSspec = [['rowsetid', 'i8'], ['ownertype', 'u1'], ['idmajor', 'i4'], ['idminor', 'i4'], ['numpart', 'i4'], ['status', 'i4'], ['fgidfs', 'i2'], ['rcrows', 'i8'], ['cmprlevel', 'u1']];
+    const OBJspec = [['id', 'i4'], ['nsid', 'i4'], ['nsclass', 'u1'], ['status', 'i4'], ['type', 'ch2']];
+    const COLspec = [['id', 'i4'], ['number', 'i2'], ['colid', 'i4'], ['xtype', 'u1'], ['utype', 'i4'], ['length', 'i2'], ['prec', 'u1'], ['scale', 'u1']];
+    const RSCspec = [['rsid', 'i8'], ['rscolid', 'i4'], ['hbcolid', 'i4'], ['rcmodified', 'i8'], ['ti', 'i4'], ['cid', 'i4'], ['ordkey', 'i2'], ['maxinrowlen', 'i2'], ['status', 'i4'], ['offset', 'i4'], ['nullbit', 'i4'], ['bitpos', 'i2']];
+    if (onProgress) onProgress(0.85, 'Reading database catalog');
+    const AU = (await rowsOfSig(sysSig(7, 0))).map(r => fixed(r, AUspec));            // sysallocunits
+    const RS = (await rowsOfSig(sysSig(5, 0))).map(r => fixed(r, RSspec));            // sysrowsets
+    const OBJ = (await rowsOfSig(sysSig(34, 1))).map(r => ({ ...fixed(r, OBJspec), name: nstr(r, 0) }));  // sysschobjs
+    const COL = (await rowsOfSig(sysSig(41, 1))).map(r => ({ ...fixed(r, COLspec), name: nstr(r, 0) }));  // syscolpars
+    const RSC = (await rowsOfSig(sysSig(3, 0))).map(r => fixed(r, RSCspec));          // sysrscols
+    // Defaults of columns added with ALTER TABLE ... ADD ... DEFAULT on SQL 2012+ live in sysseobjvalues,
+    // not in existing rows (valclass 1, id = rowset, subid = hbcolid, valnum 0, value = sql_variant).
+    const SEOV = new Map();
+    const seo = OBJ.find(o => o.name === 'sysseobjvalues');
+    if (seo) {
+      const seoRS = RS.filter(x => x.idmajor === seo.id).sort((a, b) => a.idminor - b.idminor)[0];
+      if (seoRS) for (const r of await rowsOfAU(seoRS.rowsetid)) {
+        const valclass = r.pg[r.r + 4], id = r.dv.getBigInt64(r.r + 5, true), subid = r.dv.getInt32(r.r + 13, true), valnum = r.dv.getInt32(r.r + 17, true);
+        if (valclass === 1 && valnum === 0 && r.vars[0]) SEOV.set(id + ':' + subid, r.pg.subarray(r.vars[0].start, r.vars[0].end));
+      }
+    }
+    if (!AU.length || !RS.length || !OBJ.length || !COL.length || !RSC.length)
+      throw new Error('The database catalog could not be read from this backup.');
+
+    // ---------- Value decoding ----------
+    const pad = (n, w = 2) => String(n).padStart(w, '0');
+    const isoDT = (days, secs, frac) => {                       // days since 1900-01-01
+      const d = new Date(Date.UTC(1900, 0, 1) + days * 864e5);
+      return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(Math.floor(secs / 3600))}:${pad(Math.floor(secs % 3600 / 60))}:${pad(Math.floor(secs % 60))}${frac ? '.' + frac : ''}`;
+    };
+    const FIXLEN = { 48: 1, 52: 2, 56: 4, 127: 8, 62: 8, 59: 4, 60: 8, 122: 4, 61: 8, 58: 4, 40: 3, 36: 16 };
+    function decodeFixed(c, pg, dv, p, len) {
+      switch (c.xtype) {
+        case 48: return String(pg[p]);
+        case 52: return String(dv.getInt16(p, true));
+        case 56: return String(dv.getInt32(p, true));
+        case 127: return dv.getBigInt64(p, true).toString();
+        case 62: return String(dv.getFloat64(p, true));
+        case 59: return String(dv.getFloat32(p, true));
+        case 60: return (Number(dv.getBigInt64(p, true)) / 10000).toFixed(4);
+        case 122: return (dv.getInt32(p, true) / 10000).toFixed(4);
+        case 61: { const ms = Math.round(dv.getInt32(p, true) * 10 / 3), rem = ms % 1000;      // datetime: 1/300 s ticks, then days
+          return isoDT(dv.getInt32(p + 4, true), Math.floor(ms / 1000), rem ? pad(rem, 3) : ''); }
+        case 58: return isoDT(dv.getUint16(p + 2, true), dv.getUint16(p, true) * 60, '');      // smalldatetime
+        case 40: { const days = pg[p] | (pg[p + 1] << 8) | (pg[p + 2] << 16), t = new Date(0); t.setUTCFullYear(1, 0, 1 + days);
+          return `${pad(t.getUTCFullYear(), 4)}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`; }
+        case 36: { const h = [...pg.subarray(p, p + 16)].map(b => b.toString(16).padStart(2, '0'));
+          return [h[3] + h[2] + h[1] + h[0], h[5] + h[4], h[7] + h[6], h[8] + h[9], h.slice(10).join('')].join('-').toUpperCase(); }
+        case 106: case 108: { let v = 0n; for (let i = len - 1; i >= 1; i--) v = (v << 8n) | BigInt(pg[p + i]);
+          let s = v.toString(); if (c.scale) { s = s.padStart(c.scale + 1, '0'); s = s.slice(0, -c.scale) + '.' + s.slice(-c.scale); }
+          return (pg[p] ? '' : '-') + s; }
+        case 175: return cp1252.decode(pg.subarray(p, p + len));
+        case 239: return u16.decode(pg.subarray(p, p + len));
+        default: return null;                                    // binary, timestamp, etc.
+      }
+    }
+
+    // sql_variant: [base type][version][type properties][value]
+    function decodeVariant(v, c) {
+      if (!v || v.length < 2) return null;
+      const t = v[0], dvv = new DataView(v.buffer, v.byteOffset, v.length);
+      const hl = [167, 175, 231, 239].includes(t) ? 8 : [165, 173].includes(t) ? 4 : [106, 108].includes(t) ? 4 : [41, 42, 43].includes(t) ? 3 : 2;
+      const body = hl, len = v.length - hl;
+      if (t === 104) return v[body] & 1 ? 'True' : 'False';
+      const cc = { xtype: t, scale: [106, 108].includes(t) ? v[3] : c.scale, length: len };
+      if (t === 231 || t === 239) return u16.decode(v.subarray(body));
+      if (t === 167 || t === 175) return cp1252.decode(v.subarray(body));
+      return decodeFixed(cc, v, dvv, body, len);
+    }
+
+    // ---------- Tables ----------
+    const userTables = OBJ.filter(o => o.type === 'U ');
+    const wanted = opts.tables ? new Set(opts.tables) : null;
+    const result = {}, info = { size: src.size, pages: meta.size, duplicatePages: dup, userTables: userTables.length, tables: {} };
+    const todo = userTables.filter(t => !wanted || wanted.has(t.name));
+    let done = 0;
+    for (const t of todo) {
+      if (onProgress) onProgress(0.9 + 0.1 * (done++ / todo.length), 'Reading ' + t.name);
+      const rs = RS.filter(x => x.idmajor === t.id && (x.idminor === 0 || x.idminor === 1)).sort((a, b) => a.idminor - b.idminor)[0];
+      if (!rs) { warnings.push(`${t.name}: has no data storage`); continue; }
+      if (rs.cmprlevel) warnings.push(`${t.name}: uses data compression, which this reader does not support`);
+      const au = AU.find(a => a.ownerid === rs.rowsetid && a.type === 1);
+      if (!au) { warnings.push(`${t.name}: has no data pages`); continue; }
+      // Physical column = sysrscols row whose rscolid equals syscolpars.colid (an altered column leaves a dropped copy behind)
+      const phys = new Map(RSC.filter(c => c.rsid === rs.rowsetid && !(c.status & 2)).map(c => [c.rscolid, c]));
+      const cols = COL.filter(c => c.id === t.id).sort((a, b) => a.colid - b.colid).map(c => {
+        const pc = phys.get(c.colid);
+        return pc ? { ...c, off: (pc.offset << 16) >> 16, nullbit: (pc.nullbit << 16) >> 16, bitpos: pc.bitpos & 0xff, hbcolid: pc.hbcolid } : { ...c, missing: true };
+      });
+      const rows = [];
+      let lobCols = new Set();
+      for (const rec of await rowsOfAU(au.auid)) {
+        const row = {}, { pg, dv } = rec;
+        for (const c of cols) {
+          if (c.missing) { row[c.name] = null; continue; }
+          const nb = c.nullbit;
+          if (nb > rec.ncol) { row[c.name] = decodeVariant(SEOV.get(rs.rowsetid + ':' + c.hbcolid), c); continue; }   // column added after this row was written
+          if (rec.nullmap && nb >= 1 && (rec.nullmap[(nb - 1) >> 3] & (1 << ((nb - 1) & 7)))) { row[c.name] = null; continue; }
+          if (c.off > 0) {                                       // fixed-length column
+            const p = rec.r + c.off;
+            row[c.name] = c.xtype === 104 ? ((pg[p] >> c.bitpos) & 1 ? 'True' : 'False') : decodeFixed(c, pg, dv, p, FIXLEN[c.xtype] || c.length);
+          } else {                                               // variable-length column
+            const v = rec.vars[-c.off - 1];
+            if (!v) { row[c.name] = ''; continue; }                // not NULL but past the stored var columns = empty value
+            if (v.complex || c.xtype === 34 || c.xtype === 35 || c.xtype === 99) { row[c.name] = null; lobCols.add(c.name); continue; }
+            const bytes = pg.subarray(v.start, v.end);
+            if (c.xtype === 231 || c.xtype === 239) row[c.name] = u16.decode(bytes);
+            else if (c.xtype === 167 || c.xtype === 175) row[c.name] = cp1252.decode(bytes);
+            else if (c.xtype === 106 || c.xtype === 108) row[c.name] = decodeFixed(c, pg, dv, v.start, v.end - v.start);
+            else row[c.name] = null;                             // varbinary etc. are not needed
+          }
+        }
+        rows.push(row);
+      }
+      result[t.name] = rows;
+      info.tables[t.name] = { rows: rows.length, expected: Number(rs.rcrows), longTextColumnsSkipped: [...lobCols] };
+      if (Number(rs.rcrows) !== rows.length) warnings.push(`${t.name}: read ${rows.length} rows but the database says it has ${rs.rcrows}`);
+    }
+    info.pfsMissing = pfsMissing;
+    if (onProgress) onProgress(1, 'Done');
+    return { tables: result, info, warnings };
+  }
+  return { read, fromBytes, fromFile };
+})();
+if (typeof module !== 'undefined') module.exports = BAK;
+</script>
 
 <script id="core">
 /* ---------- Core logic (no DOM). Tested outside the browser too. ---------- */
@@ -330,15 +601,48 @@ if (typeof module !== 'undefined') module.exports = AX;
   };
   const opts = () => ({ groupMap, skipUnauth: $('optUnauth').checked, skipExpired: $('optExpired').checked, dept: $('optDept').checked, job: $('optJob').checked });
 
+  // Read the core tables straight out of an AxTrax SQL backup (.bak)
+  const CORE_TABLES = ['tblEmployees', 'tblCard', 'tblCredentialType', 'tblDepartment', 'tblEmployeeAdditionalAccessGroups', 'tblEmployeeAdditionalReaders',
+    'tblAccessLevel', 'tblAccessGroup', 'tblAccessTimeReader', 'tblReader', 'tblDoor', 'tblPanel', 'tblTimezone', 'tblTZPeriod', 'tblTZPeriodFull',
+    'tblHolidays', 'tblSite', 'tblNetworks', 'tblDoorType', 'tblReaderType'];
+  async function readBackup(file) {
+    const sub = $('dropSub'), before = sub.textContent;
+    try {
+      const r = await BAK.read(BAK.fromFile(file), { tables: CORE_TABLES,
+        onProgress: (f, what) => { sub.textContent = `${what}… ${Math.round(f * 100)}%`; } });
+      const t = {};
+      for (const [name, rows] of Object.entries(r.tables)) {
+        t[name] = rows.map(row => { const o = {};
+          for (const [k, v] of Object.entries(row)) o[k] = v == null ? '' : (k === 'tCodePIN' || k === 'tCodePINDuress') && v ? 'masked_len_' + v.length : v;
+          return o; });
+      }
+      if (!t.tblEmployees && !t.tblPanel) throw new Error('No AxTrax tables were found in this backup. Is it an AxTraxNG or AxTraxPro database?');
+      const mb = (file.size / 1048576).toFixed(1);
+      $('srcInfo').textContent = `Read directly from ${file.name} (${mb} MB): ${Object.keys(t).length} AxTrax tables.` +
+        (r.warnings.length ? ' Warnings: ' + r.warnings.join('; ') : '');
+      return t;
+    } catch (e) {
+      throw new Error(/export script|full AxTrax backup/.test(e.message) ? e.message :
+        e.message + ' If this keeps failing, run the backup through Get-AxTraxCoreData.ps1 -BackupFile and drop the zip here instead.');
+    } finally { sub.textContent = before; }
+  }
+
   async function load(fileList) {
     $('err').textContent = '';
     try {
       const files = {};
-      for (const f of fileList) {
-        if (/\.zip$/i.test(f.name)) { Object.assign(files, await AX.unzip(await f.arrayBuffer())); srcName = f.name.replace(/\.zip$/i, ''); }
-        else files[f.name] = await f.text();
+      $('srcInfo').textContent = '';
+      const bak = [...fileList].find(f => /\.bak$/i.test(f.name));
+      if (bak) {
+        srcName = bak.name.replace(/\.bak$/i, '');
+        tables = await readBackup(bak);
+      } else {
+        for (const f of fileList) {
+          if (/\.zip$/i.test(f.name)) { Object.assign(files, await AX.unzip(await f.arrayBuffer())); srcName = f.name.replace(/\.zip$/i, ''); }
+          else files[f.name] = await f.text();
+        }
+        tables = AX.loadTables(files);
       }
-      tables = AX.loadTables(files);
       // Untick and lock any category this export doesn't contain
       // Each category is judged by a table only that category's export contains
       const have = { incPeople: !!tables.tblEmployees, incGroups: !!tables.tblAccessTimeReader, incSchedules: !!tables.tblHolidays, incHardware: !!tables.tblNetworks };
