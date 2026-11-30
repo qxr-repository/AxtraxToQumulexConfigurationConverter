@@ -221,7 +221,7 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
       <p id="swapSum"></p>
       <div class="scroll"><table class="stack" id="swapTbl"></table></div>
       <p id="swapIO" style="margin-top:12px"></p>
-      <p class="mute" style="margin-top:10px">Per the Rosslare controllers brochure: an AC-825IP runs 6 doors on the main board and takes up to 12 expansion boards over OSDP; each D-805 adds 4 doors. Door numbers on the new controller assume main board 1–6, then 4 per D-805 in order: check them against the Qumulex AC-825IP template. A controller's main board may end up with unused doors when its doors are on remote boards: that's fine, Qumulex shows every door of the template anyway. The new panels are added in Qumulex, not AxTrax, so this backup is only the source for people, groups, schedules and door names.</p>
+      <p class="mute" style="margin-top:10px">Per the Rosslare controllers brochure: an AC-825IP runs 6 doors on the main board and takes up to 12 expansion boards over OSDP; each D-805 adds 4 doors. Door numbers on the new controller follow the Qumulex AC-825IP template: main board 1–6, then 4 per D-805 in order (7–10, 11–14, …). A controller's main board may end up with unused doors when its doors are on remote boards: that's fine, Qumulex shows every door of the template anyway. The new panels are added in Qumulex, not AxTrax, so this backup is only the source for people, groups, schedules and door names.</p>
       <div class="btns"><button id="dlSwap">Panel swap CSV</button></div>
     </div>
 
@@ -1061,7 +1061,7 @@ AX.swapPlan = (panels, doors, mode = 'building', maxBoards = AX.AC825.boards) =>
     const byNet = new Map(); for (const l of locs) { const k = l.p.network || '(no network)'; if (!byNet.has(k)) byNet.set(k, []); byNet.get(k).push(l); }
     for (const [n, g] of byNet) place(n, g);
   } else for (const l of locs) place(l.p.network || '', [l]);
-  // number the doors on each new controller: main board 1-6, D-805 1 doors 7-10, D-805 2 doors 11-14, ...
+  // number the doors on each new controller as the Qumulex AC-825IP template does (confirmed): main board 1-6, D-805 1 doors 7-10, D-805 2 doors 11-14, ...
   const map = [];
   controllers.forEach((c, i) => { c.name = `${c.network ? c.network + ' ' : ''}AC-825IP ${controllers.filter((x, j) => j < i && x.network === c.network).length + 1}`;
     for (const sl of c.slots) { const start = sl.board === 'Main board' ? 1 : C.base + 1 + (+sl.board.split(' ').pop() - 1) * C.perBoard;
