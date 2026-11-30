@@ -152,7 +152,7 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
       <label class="block">Room words (a door whose name contains one opens from Inside into that room)
         <input type="text" id="plWords"></label>
       <label class="opt"><input type="checkbox" id="plSitePerNet"><span><b>One Qumulex site per AxTrax network</b> (each network is usually a separate building or address). <span class="mute" id="plSiteHint"></span></span></label>
-      <label class="opt"><input type="checkbox" id="plSkipEmpty"><span><b>Leave out access groups with no people</b>. They get no places or permissions. <span class="mute" id="plEmptyHint"></span></span></label>
+      <label class="opt"><input type="checkbox" id="plSkipEmpty"><span><b>Leave out access groups with no people</b> (on by default). They get no places or permissions, so nobody loses access. Untick it to plan places for them anyway. <span class="mute" id="plEmptyHint"></span></span></label>
       <div class="btns" style="margin-top:0"><button id="plRebuild">Rebuild proposal</button><span class="mute" style="align-self:center">Starts over from the AxTrax data and drops your edits.</span></div>
       <p class="mute" id="plSplitNote"></p>
 
@@ -1740,7 +1740,7 @@ if (typeof module !== 'undefined') module.exports = AX;
         const ppl = {}; for (const e of tables.tblEmployees || []) ppl[e.IdAccessGroup] = 1;
         const used = new Set((tables.tblAccessTimeReader || []).map(a => a.IdAccessGroup));
         const empty = (tables.tblAccessGroup || []).filter(g => used.has(g.IdAccessGroup) && !ppl[g.IdAccessGroup]);
-        $('plSkipEmpty').checked = false;
+        $('plSkipEmpty').checked = true;
         $('plEmptyHint').textContent = empty.length ? `${empty.length} group${empty.length === 1 ? ' has' : 's have'} doors but no people: ${empty.slice(0, 6).map(g => g.tDescAccessGroup).join(', ')}${empty.length > 6 ? '…' : ''}.` : 'Every group with doors has people.'; }
       plInit();
       swapDraw();
