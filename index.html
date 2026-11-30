@@ -140,11 +140,12 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
       <label class="block">Room words (a door whose name contains one opens from Inside into that room)
         <input type="text" id="plWords"></label>
       <div class="btns" style="margin-top:0"><button id="plRebuild">Rebuild proposal</button><span class="mute" style="align-self:center">Starts over from the AxTrax data and drops your edits.</span></div>
+      <p class="mute" id="plSplitNote"></p>
 
       <div class="qxwrap">
         <div class="qx" id="qxTreePanel">
           <div class="qx-tools"><button class="qx-btn" id="qxCreate"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1a5 5 0 0 0-5 5c0 3.6 5 9 5 9s5-5.4 5-9a5 5 0 0 0-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>Create Place</button>
-            <button class="qx-btn" id="qxSplit">Split places by access</button></div>
+            <button class="qx-btn" id="qxSplit" title="Run again after editing the tree">Re-run split by access</button></div>
           <div class="qx-search"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 6.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zm-1 4.2 3.6 3.6-1 1-3.6-3.6"/></svg><input type="text" id="qxFind" placeholder="Search Places" aria-label="Search places"></div>
           <div class="qx-links"><button class="qx-link" id="qxExpand">Expand All</button><button class="qx-link" id="qxCollapse">Collapse All</button></div>
           <div class="qx-tree" id="qxTree" role="tree"></div>
@@ -1085,6 +1086,8 @@ AX.DEFAULT_ROOM_WORDS = ['mech', 'mechanical', 'electrical', 'elec', 'it', 'it r
 AX.cleanName = function (name) {
   let s = String(name || '').trim();
   if (/\\(Door|Reader) \d+$/i.test(s) || /^(Door|Reader) \d+$/i.test(s)) return '';
+  s = s.replace(/^.*\\/, '').replace(/^R\d+\s+/i, '');                     // "1\Panel 1\R4 Play Yd Door" -> "Play Yd Door"
+  if (/^(NA|N\/A|NA \d+|spare|unused)$/i.test(s)) return '';
   s = s.replace(/\.(d|r|door|reader)$/i, '').replace(/^[A-Za-z0-9]{1,6}_/, '');
   s = s.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
   return s.replace(/\s+/g, ' ').trim();
@@ -1129,6 +1132,8 @@ AX.buildPlaceModel = function (t, opts = {}) {
   const doorOfReader = Object.fromEntries(T('tblReader').map(r => [r.IdReader, r.IdDoor]));
   // One Qumulex permission = group + places + schedule, so translate each (AxTrax group, time zone) pair.
   const tzName = Object.fromEntries(T('tblTimezone').map(z => [z.IdTimezone, z.tDescTimezone]));
+  const tzHasWindows = {};
+  for (const p of [...T('tblTZPeriod'), ...T('tblTZPeriodFull')]) tzHasWindows[p.IdTimezone] = true;
   const ruleDoors = {};
   for (const a of T('tblAccessTimeReader')) {
     const d = doorOfReader[a.IdReader]; if (d == null) continue;
@@ -1136,11 +1141,13 @@ AX.buildPlaceModel = function (t, opts = {}) {
     (ruleDoors[k] = ruleDoors[k] || { groupId: a.IdAccessGroup, tz: a.IdTimeZone, doors: new Set() }).doors.add(d);
   }
   const gName = Object.fromEntries(T('tblAccessGroup').map(g => [g.IdAccessGroup, g.tDescAccessGroup]));
-  const tzPerGroup = {};
+  const tzPerGroup = {}, groupTotal = {};
+  for (const r of Object.values(ruleDoors)) groupTotal[r.groupId] = (groupTotal[r.groupId] || 0) + r.doors.size;
   for (const r of Object.values(ruleDoors)) (tzPerGroup[r.groupId] = tzPerGroup[r.groupId] || new Set()).add(r.tz);
-  const groups = Object.entries(ruleDoors).map(([k, r]) => ({ id: k, groupId: r.groupId, tz: r.tz, schedule: tzName[r.tz] || r.tz,
-    name: tzPerGroup[r.groupId].size > 1 ? `${gName[r.groupId] || r.groupId} (${tzName[r.tz] || r.tz})` : (gName[r.groupId] || r.groupId), doors: r.doors }))
-    .sort((a, b) => b.doors.size - a.doors.size || a.name.localeCompare(b.name));
+  const groups = Object.entries(ruleDoors).map(([k, r]) => ({ id: k, groupId: r.groupId, tz: r.tz, schedule: tzName[r.tz] || r.tz, groupName: gName[r.groupId] || r.groupId,
+    name: tzPerGroup[r.groupId].size > 1 ? `${gName[r.groupId] || r.groupId} (${tzName[r.tz] || r.tz})` : (gName[r.groupId] || r.groupId), doors: r.doors,
+    emptySchedule: !(tzHasWindows[r.tz]) }))
+    .sort((a, b) => (groupTotal[b.groupId] - groupTotal[a.groupId]) || a.groupName.localeCompare(b.groupName) || b.doors.size - a.doors.size || a.schedule.localeCompare(b.schedule));
   const allDoors = T('tblDoor').length, partial = groups.filter(g => g.doors.size < allDoors);
   const groupsOfDoor = d => groups.filter(g => g.doors.has(d)).map(g => g.name);
   const inUse = d => partial.length ? partial.some(g => g.doors.has(d)) : groups.some(g => g.doors.has(d));
@@ -1194,6 +1201,24 @@ AX.placeGrants = function (m) {
 };
 /* Split any place whose doors are used by different sets of groups into child places,
    one per set, so every group can be granted exactly its doors. */
+// Name a place made by the split: one door -> the door's name; doors sharing one schedule -> "<schedule> doors";
+// otherwise the groups that set these doors apart.
+AX.splitName = function (m, it) {
+  const taken = n => m.places.some(p => p.name.toLowerCase() === n.toLowerCase());
+  const uniq = n => { let k = n, i = 2; while (taken(k)) k = `${n} (${i++})`; return k; };
+  const rules = m.groups.filter(g => it.extra.includes(g.name));
+  const scheds = [...new Set(rules.map(g => g.schedule))], groups = [...new Set(rules.map(g => g.groupName || g.name))];
+  // one door with a real name: use it (add the panel when another door has the same name)
+  if (it.ds.length === 1 && it.ds[0].label) {
+    const d = it.ds[0], dup = m.doors.some(x => x !== d && (x.label || '').toLowerCase() === d.label.toLowerCase());
+    return uniq(dup ? `${d.label} (${d.panel})` : d.label);
+  }
+  // a group's schedule only goes in the name when that group uses more than one schedule
+  const multi = rules.some(g => g.name !== (g.groupName || g.name));
+  if (groups.length === 1) return uniq(multi ? `${groups[0]} - ${scheds.join(' + ')} doors` : `${groups[0]} doors`);
+  if (scheds.length === 1) return uniq(`${scheds[0]} doors`);
+  return uniq(`${groups.join(' + ')} doors`);
+};
 AX.splitByAccess = function (m) {
   let made = 0;
   const sig = d => m.groups.filter(g => g.doors.has(d.id)).map(g => g.name).sort();
@@ -1213,7 +1238,7 @@ AX.splitByAccess = function (m) {
     for (const it of items) {
       if (!it.extra.length) continue;                                   // stays on p
       const host = kids.filter(k => k.extra.length < it.extra.length && k.extra.every(n => it.extra.includes(n))).sort((x, y) => y.extra.length - x.extra.length)[0];
-      const child = { id: 'p' + (++m.seq), name: `${it.extra.join(' + ')} doors`, type: 'area', parent: host ? host.place.id : p.id, source: 'Split by access' };
+      const child = { id: 'p' + (++m.seq), name: AX.splitName(m, it), type: 'area', parent: host ? host.place.id : p.id, source: 'Split by access' };
       m.places.push(child); made++; kids.push({ extra: it.extra, place: child });
       for (const d of it.ds) { d.to = child.id; d.source = 'Split by access'; }
     }
@@ -1448,6 +1473,7 @@ if (typeof module !== 'undefined') module.exports = AX;
   function plInit() {
     if (!tables || !tables.tblDoor) { PM = null; return; }
     PM = AX.buildPlaceModel(tables, { roomWords: $('plWords').value.split(',').map(w => w.trim()).filter(Boolean) });
+    PM.splitMade = AX.splitByAccess(PM);              // default: split so every group can be given exactly its doors
     plSel = (PM.places.find(p => p.type === 'site') || PM.places[0]).id; plCollapsed = new Set();
     plDraw();
   }
@@ -1522,8 +1548,9 @@ if (typeof module !== 'undefined') module.exports = AX;
     // one row per Qumulex permission: Group + Place + Schedule
     $('plCheck').innerHTML = '<thead><tr><th>AxTrax group</th><th>Qumulex group</th><th>Place</th><th>Schedule</th><th>Result</th></tr></thead><tbody>' +
       G.map(r => {
-        const res = r.exact ? `<span class="tag ok">Exact: ${r.group.doors.size} door${r.group.doors.size === 1 ? '' : 's'}</span>` :
-          `<span class="tag warn">Opens ${r.extra.length} extra door${r.extra.length === 1 ? '' : 's'}</span><br><span class="mute">${esc(r.extra.slice(0, 6).map(d => d.name).join(', '))}${r.extra.length > 6 ? '…' : ''}</span>`;
+        const empty = r.group.emptySchedule ? `<br><span class="tag warn">Schedule has no hours: opens nothing</span>` : '';
+        const res = (r.exact ? `<span class="tag ok">Exact: ${r.group.doors.size} door${r.group.doors.size === 1 ? '' : 's'}</span>` :
+          `<span class="tag warn">Opens ${r.extra.length} extra door${r.extra.length === 1 ? '' : 's'}</span><br><span class="mute">${esc(r.extra.slice(0, 6).map(d => d.name).join(', '))}${r.extra.length > 6 ? '…' : ''}</span>`) + empty;
         return r.places.map((id, i) => `<tr><td>${esc(r.group.name)}${r.places.length > 1 ? ` <span class="mute">(${i + 1} of ${r.places.length})</span>` : ''}</td>` +
           `<td>${esc(groupMap[r.group.groupId] || '')}</td><td><span title="${esc(AX.pl.path(PM, id))}">${esc(P(id).name)}</span></td><td>${esc(r.group.schedule)}</td>` +
           `<td>${i === 0 ? res : ''}</td></tr>`).join('');
@@ -1531,7 +1558,9 @@ if (typeof module !== 'undefined') module.exports = AX;
     const n = G.reduce((a, r) => a + r.places.length, 0);
     $('plCheckSum').innerHTML += ` <span class="mute">${n} permission${n === 1 ? '' : 's'} to create.</span>`;
   }
-  function plDraw() { if (!PM) return; plDrawTree(); plDrawDetail(); plDrawDoors(); plDrawCheck(); }
+  function plDraw() { if (!PM) return;
+    $('plSplitNote').textContent = PM.splitMade ? `Places were split by access (${PM.splitMade} added) so every AxTrax group can be given exactly its doors. Rename them to something the customer recognizes.` : '';
+    plDrawTree(); plDrawDetail(); plDrawDoors(); plDrawCheck(); }
 
   // tree interaction (manage)
   $('qxTree').addEventListener('click', e => {
