@@ -139,6 +139,8 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
       <h3>Place tree</h3>
       <label class="block">Room words (a door whose name contains one opens from Inside into that room)
         <input type="text" id="plWords"></label>
+      <label class="opt"><input type="checkbox" id="plSitePerNet"><span><b>One Qumulex site per AxTrax network</b> (each network is usually a separate building or address). <span class="mute" id="plSiteHint"></span></span></label>
+      <label class="opt"><input type="checkbox" id="plSkipEmpty"><span><b>Leave out access groups with no people</b>. They get no places or permissions. <span class="mute" id="plEmptyHint"></span></span></label>
       <div class="btns" style="margin-top:0"><button id="plRebuild">Rebuild proposal</button><span class="mute" style="align-self:center">Starts over from the AxTrax data and drops your edits.</span></div>
       <p class="mute" id="plSplitNote"></p>
 
@@ -207,6 +209,20 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
       <div class="scroll"><table class="stack" id="tzTbl"></table></div>
       <h3>Holidays</h3>
       <div class="scroll"><table class="stack" id="holTbl"></table></div>
+    </div>
+
+    <div class="card hide" id="swapCard">
+      <h2>Panel swap to AC-825IP</h2>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:8px">
+        <label class="opt"><input type="radio" name="swapMode" id="swapBuilding" checked><span><b>As few controllers per building as possible</b>: D-805 boards go where the old panels were, on the OSDP (RS-485) run</span></label>
+        <label class="opt"><input type="radio" name="swapMode" id="swapInplace"><span><b>One AC-825IP per old panel</b>, in the same spot</span></label>
+      </div>
+      <label class="opt" style="margin-bottom:8px"><span>Most D-805 boards per controller <input type="number" id="swapMax" min="0" max="12" value="12" style="width:4em"> <span class="mute">(up to 12; lower it to keep OSDP runs short)</span></span></label>
+      <p id="swapSum"></p>
+      <div class="scroll"><table class="stack" id="swapTbl"></table></div>
+      <p id="swapIO" style="margin-top:12px"></p>
+      <p class="mute" style="margin-top:10px">Per the Rosslare controllers brochure: an AC-825IP runs 6 doors on the main board and takes up to 12 expansion boards over OSDP; each D-805 adds 4 doors. Door numbers on the new controller assume main board 1–6, then 4 per D-805 in order: check them against the Qumulex AC-825IP template. A controller's main board may end up with unused doors when its doors are on remote boards: that's fine, Qumulex shows every door of the template anyway. The new panels are added in Qumulex, not AxTrax, so this backup is only the source for people, groups, schedules and door names.</p>
+      <div class="btns"><button id="dlSwap">Panel swap CSV</button></div>
     </div>
 
     <div class="card" data-inc="hardware">
@@ -980,6 +996,80 @@ AX.qxSchedule = function (name, periods) {
   if (full) return { kind: 'always', label: 'Use built-in Always' };
   return { kind: 'create', label: `Create in Qumulex` };
 };
+/* Panel model. Qumulex supports only the AC-825IP, so anything else is swapped for one.
+   Firmware names the model (ac225v05..., ac425v05..., ac825v02...). With no firmware, the AxTrax panel type code is used. */
+AX.panelModel = p => {
+  const fw = String(p.tFirmware || '').toLowerCase(), t = +p.wACType;
+  let model = '', from = 'firmware';
+  const m = fw.match(/^ac(\d{3})/);
+  if (m) model = m[1] === '825' ? 'AC-825IP' : 'AC-' + m[1];
+  else { from = 'type code';
+    if ([20, 21].includes(t) || (String(p.eAcType) === '1' && !fw)) model = 'AC-825IP';
+    else if ([2, 4].includes(t)) model = 'AC-225';
+    else if ([8, 10, 17, 19].includes(t)) model = 'AC-425';
+    else if (String(p.eAcType) === '1') { model = 'AC-825IP'; from = 'panel family (check: firmware ' + (p.tFirmware || 'blank') + ')'; }
+    else model = 'Unknown'; }
+  return { model, modelFrom: from, supported: model === 'AC-825IP' };
+};
+/* Panel swap plan. Qumulex only supports the AC-825IP.
+   AC-825IP capacity (Rosslare controllers brochure V0013): 6 doors / 6 readers on the main board, and up to 12 expansion
+   boards over OSDP; a D-805 adds 4 doors. The school backups agree: AC-825IPs with 6 doors, and 10 with one D-805.
+   maxBoards lets the installer cap D-805s per controller (shorter RS-485/OSDP chains).
+   mode 'inplace':  one AC-825IP where each old panel was.
+   mode 'building': per AxTrax network (usually one building), as few AC-825IPs as possible; the controller sits at one
+                    old panel's spot and D-805 boards are mounted at the other old panel spots, linked by one RS-485 run. */
+/* Old (pre-AC-825IP) door expansion, inferred from the door count (brochure V0013): AC-215 is 2 readers, no expansion;
+   AC-225 is 2 readers, 4 with an MD-D02B; AC-425 is 4 readers, 8 with an MD-D04B. An MD-D08B (8 inputs, 4 outputs)
+   adds no doors, so it can't be seen from the door count. */
+AX.oldBoard = p => p.model === 'AC-225' && p.doors > 2 ? 'MD-D02' : p.model === 'AC-425' && p.doors > 4 ? 'MD-D04' : '';
+AX.AC825 = { base: 6, perBoard: 4, boards: 12 };
+AX.swapPlan = (panels, doors, mode = 'building', maxBoards = AX.AC825.boards) => {
+  const C = { ...AX.AC825, boards: Math.max(0, Math.min(AX.AC825.boards, +maxBoards || 0)) }; C.max = C.base + C.boards * C.perBoard;
+  const old = panels.filter(p => !p.supported);
+  const locs = old.map(p => ({ p, doors: doors.filter(d => d.panel === p.name).sort((x, y) => +x.number - +y.number) }));
+  const boardsFor = n => Math.ceil(n / C.perBoard);
+  const controllers = [];
+  const place = (network, group) => {
+    let left = group.slice();
+    while (left.length) {
+      // a location bigger than one controller gets its own controller(s), split in 10-door chunks
+      const big = left.find(l => l.doors.length > C.max);
+      if (big) { left = left.filter(l => l !== big);
+        for (let k = 0; k < big.doors.length; k += C.max) left.unshift({ p: big.p, doors: big.doors.slice(k, k + C.max), part: k / C.max + 1 });
+        continue; }
+      // try each location as the controller's home and keep the one that fits the most doors
+      let best = null;
+      for (const home of left) {
+        const homeBoards = boardsFor(Math.max(0, home.doors.length - C.base));
+        if (homeBoards > C.boards) continue;
+        let free = C.boards - homeBoards; const remote = [];
+        if (mode === 'building') for (const l of left.slice().sort((x, y) => y.doors.length - x.doors.length))
+          if (l !== home && boardsFor(l.doors.length) <= free) { remote.push(l); free -= boardsFor(l.doors.length); }
+        const n = home.doors.length + remote.reduce((t, l) => t + l.doors.length, 0);
+        if (!best || n > best.n || (n === best.n && free > best.free)) best = { home, remote, n, free };
+      }
+      const slots = [{ board: 'Main board', location: best.home.p.name, doors: best.home.doors.slice(0, C.base) }];
+      const addBoards = (l, ds) => { for (let k = 0; k < ds.length; k += C.perBoard) slots.push({ board: 'D-805 ' + slots.length, location: l.p.name, doors: ds.slice(k, k + C.perBoard), remote: l !== best.home }); };
+      addBoards(best.home, best.home.doors.slice(C.base));
+      for (const l of best.remote) addBoards(l, l.doors);
+      const used = [best.home, ...best.remote];
+      controllers.push({ network, home: best.home.p.name + (best.home.part ? ' part ' + best.home.part : ''), from: used.map(l => l.p.name), slots });
+      left = left.filter(l => !used.includes(l));
+    }
+  };
+  if (mode === 'building') {
+    const byNet = new Map(); for (const l of locs) { const k = l.p.network || '(no network)'; if (!byNet.has(k)) byNet.set(k, []); byNet.get(k).push(l); }
+    for (const [n, g] of byNet) place(n, g);
+  } else for (const l of locs) place(l.p.network || '', [l]);
+  // number the doors on each new controller: main board 1-6, D-805 1 doors 7-10, D-805 2 doors 11-14, ...
+  const map = [];
+  controllers.forEach((c, i) => { c.name = `${c.network ? c.network + ' ' : ''}AC-825IP ${controllers.filter((x, j) => j < i && x.network === c.network).length + 1}`;
+    for (const sl of c.slots) { const start = sl.board === 'Main board' ? 1 : C.base + 1 + (+sl.board.split(' ').pop() - 1) * C.perBoard;
+      sl.doors.forEach((d, k) => map.push({ door: d, oldPanel: d.panel, controller: c.name, board: sl.board, mountedAt: sl.location, remote: !!sl.remote, newNumber: start + k })); } });
+  return { mode, controllers, map, units: controllers.length, boards: controllers.reduce((t, c) => t + c.slots.length - 1, 0),
+    remoteBoards: controllers.reduce((t, c) => t + c.slots.filter(x => x.remote).length, 0), oldCount: old.length, total: panels.length,
+    rows: old };
+};
 AX.build = function (t, opts) {
   const T = n => t[n] || [];
   const today = (opts.today || new Date().toISOString()).slice(0, 10);
@@ -1004,8 +1094,8 @@ AX.build = function (t, opts) {
     const ip = [n.wIp1, n.wIp2, n.wIp3, n.wIp4].join('.');
     return { id: p.IdPanel, name: p.tDescPanel, network: n.tDescNetwork || '', ip: ip === '0.0.0.0' || ip === '...' ? '' : ip,
       port: n.iPort && n.iPort !== '0' ? n.iPort : '', firmware: p.tFirmware || '', serial: p.SerialNumber || '', mac: p.MACAddress || '',
-      doors: T('tblDoor').filter(d => d.IdPanel === p.IdPanel).length };
-  });
+      doors: T('tblDoor').filter(d => d.IdPanel === p.IdPanel).length, ...AX.panelModel(p) };
+  }).map(p => ({ ...p, oldBoard: AX.oldBoard(p) }));
   const doors = T('tblDoor').map(d => {
     const rs = readers.filter(r => r.IdDoor === d.IdDoor);
     const p = panelsById[d.IdPanel] || {};
@@ -1079,7 +1169,16 @@ AX.build = function (t, opts) {
     used: usedTZ.has(z.IdTimezone), qx: AX.qxSchedule(z.tDescTimezone, periods[z.IdTimezone] || []) }));
   const holidays = T('tblHolidays').map(h => ({ date: (h.dtDate || '').slice(0, 10), name: h.tDescHoliday,
     every: h.bEvery === 'True' ? 'Yes' : 'No', enabled: h.bEnabledHoliday === 'True' ? 'Yes' : 'No' }));
-  return { importRows, review, stats: s, groups: groupList, schedules, holidays, panels, doors };
+  /* Inputs, outputs and panel automations beyond the doors. AxTrax names door I/O "...\\Door 1 REX" / "...\\Output 1A";
+     anything renamed, plus output groups and panel links, may need an S-805/R-805/P-805 or a Qumulex rule after the swap. */
+  const pName = id => (panelsById[id] || {}).tDescPanel || id;
+  const io = {
+    inputs: T('tblInput').filter(x => !/\\(Door \d+ (REX|Monitor)(\\Monitor)?|Input\s*\d+[A-Z]?)$/i.test(x.tDescInput || '')).map(x => ({ panel: pName(x.IdPanel), name: x.tDescInput })),
+    outputs: T('tblOutput').filter(x => !/\\(Output\s*\d+[AB]?|Door \d+.*)$/i.test(x.tDescOutput || '')).map(x => ({ panel: pName(x.IdPanel), name: x.tDescOutput })),
+    links: T('tblLinksPanel').filter(l => l.bEnabled !== 'False').map(l => ({ panel: pName(l.IdPanel), event: l.tEventDesc || 'Event ' + l.eEvent, schedule: tzNames[l.IdTimeZone] || '' })),
+    outputGroups: T('tblOutputGroup').length,
+  };
+  return { importRows, review, stats: s, groups: groupList, schedules, holidays, panels, doors, io, swap: AX.swapPlan(panels, doors) };
 };
 AX.IMPORT_HEADER = ['CardValue', 'FirstName', 'LastName', 'Suffix', 'Salutation', 'JobTitle', 'Department', 'EmployeeID', 'LicensePlate', 'GroupID'];
 
@@ -1116,7 +1215,18 @@ AX.buildPlaceModel = function (t, opts = {}) {
   const axSites = T('tblSite').length ? T('tblSite') : [{ IdSite: '1', tDescSite: '' }];
   const usedSites = new Set(Object.values(panelSite));
   const siteOf = {};
+  // Separate buildings: AxTrax often has one "Default site" holding several networks at different locations.
+  // With sitePerNetwork, each AxTrax network (one IP / location) becomes its own Qumulex site.
+  if (opts.sitePerNetwork) {
+    const nets = T('tblNetworks').filter(n => T('tblPanel').some(p => p.IdNetwork === n.IdNetwork));
+    for (const n of nets) {
+      const site = add((n.tDescNetwork || 'Network ' + n.IdNetwork).trim(), 'site', customer.id, { axNetwork: n.IdNetwork });
+      siteOf['net' + n.IdNetwork] = { site, outside: add(opts.outside || 'Outside', 'area', site.id), inside: add(opts.inside || 'Inside', 'area', site.id), spare: null };
+    }
+    for (const p of T('tblPanel')) panelSite[p.IdPanel] = 'net' + p.IdNetwork;
+  }
   for (const s of axSites) {
+    if (opts.sitePerNetwork) break;
     if (usedSites.size && !usedSites.has(s.IdSite)) continue;
     const given = (opts.siteNames || {})[s.IdSite];
     const nm = (given || (!s.tDescSite || /^default site$/i.test(s.tDescSite) ? 'Main Site' : s.tDescSite)).trim();
@@ -1153,9 +1263,12 @@ AX.buildPlaceModel = function (t, opts = {}) {
   const tzPerGroup = {}, groupTotal = {};
   for (const r of Object.values(ruleDoors)) groupTotal[r.groupId] = (groupTotal[r.groupId] || 0) + r.doors.size;
   for (const r of Object.values(ruleDoors)) (tzPerGroup[r.groupId] = tzPerGroup[r.groupId] || new Set()).add(r.tz);
+  const groupPeople = {};
+  for (const e of T('tblEmployees')) groupPeople[e.IdAccessGroup] = (groupPeople[e.IdAccessGroup] || 0) + 1;
+  if (opts.skipEmptyGroups) for (const k of Object.keys(ruleDoors)) if (!groupPeople[ruleDoors[k].groupId]) delete ruleDoors[k];
   const groups = Object.entries(ruleDoors).map(([k, r]) => ({ id: k, groupId: r.groupId, tz: r.tz, schedule: tzName[r.tz] || r.tz, groupName: gName[r.groupId] || r.groupId,
     name: tzPerGroup[r.groupId].size > 1 ? `${gName[r.groupId] || r.groupId} (${tzName[r.tz] || r.tz})` : (gName[r.groupId] || r.groupId), doors: r.doors,
-    people: T('tblEmployees').filter(e => e.IdAccessGroup === r.groupId).length,
+    people: groupPeople[r.groupId] || 0,
     emptySchedule: !(tzHasWindows[r.tz]), qx: AX.qxSchedule(tzName[r.tz], tzPeriods[r.tz] || []) }))
     .sort((a, b) => (groupTotal[b.groupId] - groupTotal[a.groupId]) || a.groupName.localeCompare(b.groupName) || b.doors.size - a.doors.size || a.schedule.localeCompare(b.schedule));
   const allDoors = T('tblDoor').length, partial = groups.filter(g => g.doors.size < allDoors);
@@ -1181,6 +1294,18 @@ AX.buildPlaceModel = function (t, opts = {}) {
       readers: rs.map(r => r.tDescReader).join('; '), groups: groupsOfDoor(d.IdDoor).join(', '), inUse: used, from: from.id, to: to.id, source, note };
   }).sort((a, b) => (+a.panelId - +b.panelId) || (+a.number - +b.number));
   return { places, doors, groups, seq };
+};
+// Do the AxTrax networks look like separate buildings? Yes when there are several and their addresses
+// aren't all on one private network (e.g. different public IPs).
+AX.suggestSitePerNetwork = function (t) {
+  const nets = (t.tblNetworks || []).filter(n => (t.tblPanel || []).some(p => p.IdNetwork === n.IdNetwork));
+  if (nets.length < 2 || (t.tblSite || []).length > 1) return false;
+  const ip = n => [n.wIp1, n.wIp2, n.wIp3, n.wIp4].map(Number);
+  const priv = a => a[0] === 10 || (a[0] === 172 && a[1] >= 16 && a[1] < 32) || (a[0] === 192 && a[1] === 168);
+  const ips = nets.map(ip).filter(a => a.some(Boolean));
+  if (ips.length < 2) return false;
+  if (ips.every(priv)) return new Set(ips.map(a => a[0] + '.' + a[1])).size > 1;     // private: different /16 = different place
+  return new Set(ips.map(a => a.join('.'))).size > 1;                                // public addresses: each is its own location
 };
 AX.pl = {
   byId: m => Object.fromEntries(m.places.map(p => [p.id, p])),
@@ -1310,19 +1435,40 @@ AX.splitByAccess = function (m) {
     }
     if (!sets.size) continue;
     const people = x => x.groups.reduce((a, g) => a + (g.people || 0), 0);
-    const list = [...sets.values()].sort((a, b) => b.doors.size - a.doors.size || people(b) - people(a) || b.groups.length - a.groups.length);
-    const nodes = [];
     const inside = (a, b) => [...a].every(x => b.has(x));
     const crosses = (a, b) => [...a].some(x => b.has(x)) && !inside(a, b) && !inside(b, a);
+    // 1) choose which door sets get their own place: groups with people first (most people first), so a
+    //    group nobody is in can't take the nesting a real group needs; sets that cross a chosen one are skipped
+    const real = [...sets.values()].filter(it => it.units.size > 1);
+    // shared cores: doors that several groups with people all use (e.g. the lobbies every suite tenant opens).
+    // No group has exactly that set, but a place for it lets each of those groups get core + its own extra.
+    const withPeople = [...sets.values()].filter(it => people(it) > 0);
+    const keyOf = ds => [...ds].sort().join(','), known = new Set([...sets.keys()]), cores = new Map();
+    for (let a = 0; a < withPeople.length; a++) for (let b = a + 1; b < withPeople.length; b++) {
+      const ds = [...withPeople[a].doors].filter(x => withPeople[b].doors.has(x));
+      if (ds.length < 2) continue;
+      const k = keyOf(ds); if (known.has(k) || cores.has(k)) continue;
+      const us = new Set(ds.map(x => unitOf.get(x))); if (us.size < 2) continue;
+      const set = new Set(ds), cover = withPeople.filter(w => inside(set, w.doors) && w.doors.size > set.size).length;
+      if (cover >= 2) cores.set(k, { doors: set, groups: [], units: us, core: true, cover });
+    }
+    const pri = [
+      ...real.filter(it => people(it) > 0).sort((a, b) => people(b) - people(a) || b.doors.size - a.doors.size || b.groups.length - a.groups.length),
+      ...[...cores.values()].sort((a, b) => b.cover - a.cover || b.doors.size - a.doors.size),
+      ...real.filter(it => !people(it)).sort((a, b) => b.doors.size - a.doors.size || b.groups.length - a.groups.length)];
+    const chosen = [];
+    for (const it of pri) if (!chosen.some(c => crosses(it.doors, c.doors))) chosen.push(it);
+    // 2) build them largest first, so every place lands inside the smallest chosen place that holds it
+    const list = chosen.sort((a, b) => b.doors.size - a.doors.size || people(b) - people(a));
+    const nodes = [];
     for (const it of list) {
-      if (nodes.some(n => crosses(it.doors, n.doors))) continue;                 // overlaps without nesting: skip
-      if (it.units.size === 1) continue;                                          // already exactly one unit: nothing to add
       const host = nodes.filter(n => inside(it.doors, n.doors)).sort((a, b) => a.doors.size - b.doors.size)[0];
       if (host && host.doors.size === it.doors.size) continue;
       // name: a schedule shared by groups that use several schedules -> "<schedule> doors"; otherwise the groups
       const sch = [...new Set(it.groups.map(g => g.schedule))], multi = it.groups.some(g => g.name !== (g.groupName || g.name));
       const gn = [...new Set(it.groups.map(g => shortGroup(g.groupName || g.name)))];
-      const name = multi && sch.length === 1 ? (gn.length === 1 ? `${gn[0]} - ${sch[0]} doors` : `${sch[0]} doors`) : `${gn.join(' + ')} access`;
+      const coreDoors = it.core ? direct.concat(leaves.flatMap(l => l.doors)).filter(d => it.doors.has(d.id)).map(d => d.label || d.name) : [];
+      const name = it.core ? `Shared: ${coreDoors.slice(0, 3).join(', ')}${coreDoors.length > 3 ? ` + ${coreDoors.length - 3} more` : ''}` : multi && sch.length === 1 ? (gn.length === 1 ? `${gn[0]} - ${sch[0]} doors` : `${sch[0]} doors`) : `${gn.join(' + ')} access`;
       const taken = n => m.places.some(q => q.name.toLowerCase() === n.toLowerCase());
       let nm = name, k = 2; while (taken(nm)) nm = `${name} (${k++})`;
       const place = { id: 'p' + (++m.seq), name: nm, type: 'area', parent: host ? host.place.id : p.id, source: 'Split by access' };
@@ -1416,7 +1562,8 @@ if (typeof module !== 'undefined') module.exports = AX;
   // Read the core tables straight out of an AxTrax SQL backup (.bak)
   const CORE_TABLES = ['tblEmployees', 'tblCard', 'tblCredentialType', 'tblDepartment', 'tblEmployeeAdditionalAccessGroups', 'tblEmployeeAdditionalReaders',
     'tblAccessLevel', 'tblAccessGroup', 'tblAccessTimeReader', 'tblReader', 'tblDoor', 'tblPanel', 'tblTimezone', 'tblTZPeriod', 'tblTZPeriodFull',
-    'tblHolidays', 'tblSite', 'tblNetworks', 'tblDoorType', 'tblReaderType', 'tblAccessArea', 'tblAreaReaders'];
+    'tblHolidays', 'tblSite', 'tblNetworks', 'tblDoorType', 'tblReaderType', 'tblAccessArea', 'tblAreaReaders',
+    'tblInput', 'tblOutput', 'tblLinksPanel', 'tblOutputGroup', 'tblOutputPanel'];
   async function readBackup(file) {
     const sub = $('dropSub'), before = sub.textContent;
     try {
@@ -1492,6 +1639,7 @@ if (typeof module !== 'undefined') module.exports = AX;
       (s.skippedUnauth ? ` ${s.skippedUnauth} Unauthorized-group people skipped.` : '') +
       (s.skippedExpired ? ` ${s.skippedExpired} expired people skipped.` : '') +
       (s.noGroup ? ` <span class="tag warn">${s.noGroup} people have no Qumulex group</span>` : ''));
+    if (i.hardware && result.swap.oldCount) parts.push(`<span class="tag warn">${result.swap.oldCount} of ${result.swap.total} panels need swapping for AC-825IP</span>`);
     if (!i.people && !i.groups && !i.schedules && !i.hardware) parts.push('Nothing selected to bring over.');
     $('sumLine').innerHTML = parts.join(' ');
     applyInclude();
@@ -1521,10 +1669,20 @@ if (typeof module !== 'undefined') module.exports = AX;
       $('holTbl').innerHTML = '<thead><tr><th>Date</th><th>Holiday</th><th>Every year</th><th>Enabled</th></tr></thead><tbody>' +
         result.holidays.map(h => `<tr><td>${esc(h.date)}</td><td>${esc(h.name)}</td><td>${h.every}</td><td>${h.enabled}</td></tr>`).join('') + '</tbody>';
 
+      { const nets = (tables.tblNetworks || []).filter(n => (tables.tblPanel || []).some(p => p.IdNetwork === n.IdNetwork));
+        const sug = AX.suggestSitePerNetwork(tables);
+        $('plSitePerNet').checked = sug;
+        $('plSiteHint').textContent = nets.length > 1 ? `This backup has ${nets.length} networks${sug ? ' at different addresses, so this is on' : ' on one local network, so this is off'}.` : 'This backup has one network.';
+        const ppl = {}; for (const e of tables.tblEmployees || []) ppl[e.IdAccessGroup] = 1;
+        const used = new Set((tables.tblAccessTimeReader || []).map(a => a.IdAccessGroup));
+        const empty = (tables.tblAccessGroup || []).filter(g => used.has(g.IdAccessGroup) && !ppl[g.IdAccessGroup]);
+        $('plSkipEmpty').checked = false;
+        $('plEmptyHint').textContent = empty.length ? `${empty.length} group${empty.length === 1 ? ' has' : 's have'} doors but no people: ${empty.slice(0, 6).map(g => g.tDescAccessGroup).join(', ')}${empty.length > 6 ? '…' : ''}.` : 'Every group with doors has people.'; }
       plInit();
+      swapDraw();
       $('hw').innerHTML = result.panels.map(p => {
         const ds = result.doors.filter(d => d.panel === p.name);
-        return `<h3>${esc(p.name)} ${p.ip ? '' : '<span class="tag warn">no IP: possibly unused</span>'}</h3>` +
+        return `<h3>${esc(p.name)} ${p.ip ? '' : '<span class="tag warn">no IP: possibly unused</span>'} ${p.supported ? '<span class="tag">AC-825IP</span>' : `<span class="tag warn">${esc(p.model)}${p.oldBoard ? ' + ' + esc(p.oldBoard) : ''}: swap for AC-825IP</span>`}</h3>` +
           `<p class="mute">Network ${esc(p.network)} · ${esc(p.ip || 'no IP')}${p.port ? ':' + esc(p.port) : ''} · firmware ${esc(p.firmware || 'unknown')}${p.serial ? ' · S/N ' + esc(p.serial) : ''}</p>` +
           `<div class="scroll"><table class="stack"><thead><tr><th class="n">#</th><th>Door</th><th>Reader</th><th>Type</th><th>REX</th></tr></thead><tbody>` +
           ds.map(d => `<tr><td class="n">${esc(d.number)}</td><td>${esc(d.name)}</td><td>${esc(d.readers)}</td><td>${esc(d.type)}</td><td>${d.rex}</td></tr>`).join('') + '</tbody></table></div>';
@@ -1550,7 +1708,8 @@ if (typeof module !== 'undefined') module.exports = AX;
   const P = id => PM && PM.places.find(p => p.id === id);
   function plInit() {
     if (!tables || !tables.tblDoor) { PM = null; return; }
-    PM = AX.buildPlaceModel(tables, { roomWords: $('plWords').value.split(',').map(w => w.trim()).filter(Boolean) });
+    PM = AX.buildPlaceModel(tables, { roomWords: $('plWords').value.split(',').map(w => w.trim()).filter(Boolean),
+      sitePerNetwork: $('plSitePerNet').checked, skipEmptyGroups: $('plSkipEmpty').checked });
     PM.splitMade = AX.splitByAccess(PM);              // default: split so every group can be given exactly its doors
     plSel = (PM.places.find(p => p.type === 'site') || PM.places[0]).id; plCollapsed = new Set();
     plDraw();
@@ -1661,6 +1820,8 @@ if (typeof module !== 'undefined') module.exports = AX;
   $('qxSplit').addEventListener('click', () => { const n = AX.splitByAccess(PM); plDraw(); $('plApplyMsg').textContent = n ? `Added ${n} place${n === 1 ? '' : 's'} so each group can be given exactly its doors. Rename them to something the customer recognizes.` : 'Nothing to split: every place already holds doors used by the same groups.'; });
   $('plWords').value = AX.DEFAULT_ROOM_WORDS.join(', ');
   $('plRebuild').addEventListener('click', () => { plInit(); $('plApplyMsg').textContent = ''; });
+  for (const id of ['swapBuilding', 'swapInplace', 'swapMax']) $(id).addEventListener('change', swapDraw);
+  for (const id of ['plSitePerNet', 'plSkipEmpty']) $(id).addEventListener('change', () => { plInit(); $('plApplyMsg').textContent = 'Places rebuilt with the new option.'; });
 
   // Goes From / To picker, the Qumulex dropdown with a tree
   function popDraw() {
@@ -1790,6 +1951,10 @@ if (typeof module !== 'undefined') module.exports = AX;
     },
     doors: () => ['PanelsDoors.csv', AX.toCSV(['Panel', 'IP', 'Port', 'Firmware', 'DoorNumber', 'Door', 'Readers', 'Type', 'REX'],
       result.doors.map(d => { const p = result.panels.find(x => x.name === d.panel) || {}; return { Panel: d.panel, IP: p.ip, Port: p.port, Firmware: p.firmware, DoorNumber: d.number, Door: d.name, Readers: d.readers, Type: d.type, REX: d.rex }; }))],
+    swap: () => ['PanelSwap.csv', AX.toCSV(['Building', 'OldPanel', 'OldModel', 'OldDoorNumber', 'Door', 'Readers', 'NewController', 'Board', 'BoardMountedAt', 'RemoteBoard', 'NewDoorNumber'],
+      curSwap().map.map(m => { const p = result.panels.find(x => x.name === m.oldPanel) || {};
+        return { Building: p.network, OldPanel: m.oldPanel, OldModel: p.model + (p.oldBoard ? ' + ' + p.oldBoard : ''), OldDoorNumber: m.door.number, Door: m.door.name, Readers: m.door.readers,
+          NewController: m.controller, Board: m.board, BoardMountedAt: m.mountedAt, RemoteBoard: m.remote ? 'Yes (RS-485)' : 'No', NewDoorNumber: m.newNumber }; }))],
     places: () => ['Places.csv', AX.toCSV(['Path', 'Place', 'Type', 'Parent', 'DoorsGoingTo', 'DoorsAPermissionOpens'],
       PM.places.map(p => ({ Path: AX.pl.path(PM, p.id), Place: p.name, Type: typeName(p.type), Parent: p.parent ? P(p.parent).name : '',
         DoorsGoingTo: PM.doors.filter(d => d.to === p.id).length, DoorsAPermissionOpens: AX.pl.doorsUnder(PM, p.id).length })).sort((a, b) => a.Path.localeCompare(b.Path)))],
@@ -1804,14 +1969,43 @@ if (typeof module !== 'undefined') module.exports = AX;
     },
   };
   const one = k => { const [n, t] = OUT[k](); save(srcName + '-' + n, t); };
-  for (const [id, k] of [['dlImport', 'import'], ['dlReview', 'review'], ['dlPerms', 'perms'], ['dlDoors', 'doors'], ['dlPlaces', 'places'], ['dlDoorPlaces', 'doorPlaces'], ['dlPlacePerms', 'placePerms']])
+  for (const [id, k] of [['dlImport', 'import'], ['dlReview', 'review'], ['dlPerms', 'perms'], ['dlDoors', 'doors'], ['dlSwap', 'swap'], ['dlPlaces', 'places'], ['dlDoorPlaces', 'doorPlaces'], ['dlPlacePerms', 'placePerms']])
     $(id).addEventListener('click', () => one(k));
   // which outputs belong to which "bring over" choice
+  const swapMax = () => { const v = Math.round(+$('swapMax').value); return Number.isFinite(v) ? Math.max(0, Math.min(12, v)) : 12; };
+  function curSwap() { return result.swap = AX.swapPlan(result.panels, result.doors, $('swapBuilding').checked ? 'building' : 'inplace', swapMax()); }
+  function swapDraw() {
+    const sw = curSwap();
+    $('swapCard').classList.toggle('hide', !sw.oldCount || !inc().hardware);
+    if (!sw.oldCount) return;
+    $('swapIO').textContent = ioText();
+    const other = AX.swapPlan(result.panels, result.doors, sw.mode === 'building' ? 'inplace' : 'building', swapMax());
+    const hw = x => `${x.units} AC-825IP${x.boards ? ` and ${x.boards} D-805 expansion board${x.boards === 1 ? '' : 's'}` : ''}`;
+    $('swapSum').innerHTML = `<b>${sw.oldCount} of ${sw.total} panels are not AC-825IP</b>, and Qumulex only supports the AC-825IP. ` +
+      `This plan takes <b>${hw(sw)}</b>${sw.remoteBoards ? `, with ${sw.remoteBoards} of the D-805s mounted where an old panel was and linked back over RS-485` : ''}. ` +
+      (other.units !== sw.units || other.boards !== sw.boards ? `The other plan takes ${hw(other)}. ` : 'Both plans need the same hardware here. ') + `Door names, places and permissions don't change either way.`;
+    $('swapTbl').innerHTML = '<thead><tr><th>Building (network)</th><th>New controller</th><th>Main board</th><th>D-805 expansion boards</th><th>Replaces</th></tr></thead><tbody>' +
+      sw.controllers.map(c => { const main = c.slots[0], ex = c.slots.slice(1);
+        return `<tr><td>${esc(c.network)}</td><td>${esc(c.name)}<br><span class="mute">at ${esc(c.home)}</span></td>` +
+          `<td>${main.doors.map(d => esc(d.name)).join('<br>') || '<span class="mute">unused</span>'}</td>` +
+          `<td>${ex.map(b => `<b>${esc(b.board)}</b>${b.remote ? ` <span class="tag">remote at ${esc(b.location)}</span>` : ''}<br>${b.doors.map(d => esc(d.name)).join('<br>')}`).join('<br>') || '<span class="mute">none</span>'}</td>` +
+          `<td>${c.from.map(n => { const p = result.panels.find(x => x.name === n) || {}; return `${esc(n)} <span class="mute">(${esc(p.model)}${p.oldBoard ? ' + ' + esc(p.oldBoard) : ''})</span>`; }).join('<br>')}</td></tr>`; }).join('') + '</tbody>';
+  }
+  function ioText() {
+    const io = result.io, bits = [];
+    if (io.inputs.length) bits.push(`${io.inputs.length} renamed input${io.inputs.length === 1 ? '' : 's'} (${io.inputs.slice(0, 4).map(x => x.name).join(', ')}${io.inputs.length > 4 ? '…' : ''})`);
+    if (io.outputs.length) bits.push(`${io.outputs.length} renamed output${io.outputs.length === 1 ? '' : 's'} (${io.outputs.slice(0, 4).map(x => x.name).join(', ')}${io.outputs.length > 4 ? '…' : ''})`);
+    if (io.outputGroups) bits.push(`${io.outputGroups} output group${io.outputGroups === 1 ? '' : 's'}`);
+    if (io.links.length) bits.push(`${io.links.length} panel automation${io.links.length === 1 ? '' : 's'} (${io.links.slice(0, 3).map(l => `${l.event} on ${l.panel}${l.schedule ? ', ' + l.schedule : ''}`).join('; ')}${io.links.length > 3 ? '…' : ''})`);
+    return bits.length ? `Beyond the doors, this backup has ${bits.join(', ')}. Check whether these need an S-805 (16 inputs), R-805 (16 outputs) or P-805 (16 inputs, 8 outputs), and rebuild the automations as Qumulex rules.`
+      : 'Inputs and outputs are only used for the doors (REX, door monitor, lock), so the D-805 boards cover them. No S-805, R-805 or P-805 is needed.';
+  }
   function packageFiles() {
     const i = inc(), f = [];
     if (i.people) f.push('import', 'review');
     if (i.groups) f.push('perms');
     if (i.hardware) f.push('doors');
+    if (i.hardware && result.swap.oldCount) f.push('swap');
     if (PM && (i.groups || i.hardware)) f.push('places', 'doorPlaces', 'placePerms');
     return f;
   }
@@ -1872,7 +2066,16 @@ if (typeof module !== 'undefined') module.exports = AX;
     }
     if (i.hardware) {
       H('Panels');
-      table(['Panel', 'IP', 'Port', 'Firmware', 'Doors'], result.panels.map(p => [p.name, p.ip || '(none)', p.port, p.firmware, String(p.doors)]));
+      table(['Panel', 'Model', 'IP', 'Port', 'Firmware', 'Doors'], result.panels.map(p => [p.name, p.supported ? p.model : p.model + (p.oldBoard ? ' + ' + p.oldBoard : '') + ' (swap)', p.ip || '(none)', p.port, p.firmware, String(p.doors)]));
+      const sw = curSwap();
+      if (sw.oldCount) {
+        H('Panel swap to AC-825IP');
+        T(`${sw.oldCount} of ${sw.total} panels are not AC-825IP, which is the only panel Qumulex supports. Plan: ${sw.mode === 'building' ? 'one controller per building, with D-805 boards mounted at the old panel spots on the OSDP (RS-485) run' : 'one AC-825IP per old panel, in the same spot'}. ` +
+          `That takes ${sw.units} AC-825IP${sw.boards ? ` and ${sw.boards} D-805 expansion board${sw.boards === 1 ? '' : 's'}` : ''}. Doors keep their names, so places and permissions are unchanged. Door-by-door mapping is in PanelSwap.csv. ${ioText()}`, 9, false);
+        table(['Building', 'New controller (at)', 'Main board', 'D-805 boards'], sw.controllers.map(c => [c.network, `${c.name} (${c.home})`,
+          c.slots[0].doors.map(d => d.name).join(', ') || 'unused',
+          c.slots.slice(1).map(b => `${b.board}${b.remote ? ' remote at ' + b.location : ''}: ${b.doors.map(d => d.name).join(', ')}`).join('; ') || 'none']));
+      }
     }
     const counts = {};
     if (i.people) for (const r of result.review) counts[r.Type] = (counts[r.Type] || 0) + 1;
