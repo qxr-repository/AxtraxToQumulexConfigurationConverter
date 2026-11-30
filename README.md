@@ -10,12 +10,14 @@ Moves an AxTraxNG or AxTraxPro site to Qumulex. It produces a people import file
    - **Easiest:** the customer's normal AxTrax database backup (`.bak`). Drop it straight onto the page; no SQL Server or script is needed.
    - **Or:** run `Get-AxTraxCoreData.ps1` against the live AxTrax database. It produces `AxTraxCoreData.zip`, which you drop onto the page.
 2. **Choose what to bring over:** people and cards, access groups and permissions, schedules and holidays, panels and doors. All four are on by default.
-3. **Download** what you need:
+3. **Download** everything in one go with **Download full package (.zip)**: a PDF conversion report plus every spreadsheet for what you chose to bring over. Or download what you need one at a time:
    - Qumulex import CSV (`CardValue, FirstName, LastName, Suffix, Salutation, JobTitle, Department, EmployeeID, LicensePlate, GroupID`)
    - Review list (inactive cards, people with no card, expired users, duplicate names)
    - Permissions sheet (group, door, schedule windows)
    - Panels and doors (IP, port, firmware, door names)
    - Places tree, door From/To, and permissions by place (see below)
+
+The **PDF conversion report** covers the summary counts, the access group mapping, the Qumulex permissions to create (Group + Place + Schedule), the place tree, each door's Goes From / To, schedules and holidays, panels, and the review items. People's names aren't in the PDF; they're in the spreadsheets. The PDF library (jsPDF, MIT licence) is bundled in the page, so it works offline too.
 
 Everything runs in the browser tab. No customer data is uploaded anywhere.
 
