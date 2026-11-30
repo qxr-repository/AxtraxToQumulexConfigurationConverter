@@ -128,47 +128,15 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
       <div class="scroll"><table class="stack" id="groupTbl"></table></div>
     </div>
 
-    <div class="card" data-inc="people">
-      <h2>3. People options</h2>
-      <label class="opt"><input type="checkbox" id="optUnauth" checked><span>Skip people in the <b>Unauthorized</b> system group</span></label>
-      <label class="opt"><input type="checkbox" id="optExpired"><span>Skip people whose AxTrax valid-until date has passed (Qumulex can't import expiry dates, so anyone you keep stays active)</span></label>
-      <label class="opt"><input type="checkbox" id="optDept" checked><span>Put the AxTrax department name in the Department column</span></label>
-      <label class="opt"><input type="checkbox" id="optJob" checked><span>Put the AxTrax Position field in JobTitle</span></label>
-    </div>
+    <div class="card" data-inc="groups hardware" id="placesCard">
+      <h2>3. Places and permissions</h2>
+      <p class="mute">In Qumulex a permission on a place opens every door whose <b>To</b> place is that place or anything under it. The check shows the Qumulex permissions needed to recreate each AxTrax group, and whether each one opens exactly the doors it did in AxTrax. The place tree under it is a starting proposal you can edit.</p>
+      <h3>Permission check</h3>
+      <p class="mute">Each row is one Qumulex permission to create: Group + Place + Schedule.</p>
+      <p id="plCheckSum"></p>
+      <div class="scroll"><table class="stack" id="plCheck"></table></div>
 
-    <div class="card">
-      <h2>4. Download</h2>
-      <p id="sumLine"></p>
-      <div class="btns">
-        <button class="primary" id="dlImport" data-inc="people">Qumulex import CSV</button>
-        <button id="dlReview" data-inc="people">Review list CSV</button>
-        <button id="dlPerms" data-inc="groups">Permissions sheet CSV</button>
-        <button id="dlDoors" data-inc="hardware">Panels and doors CSV</button>
-        <button id="printBtn" data-inc="groups schedules hardware">Print rebuild sheet</button>
-      </div>
-    </div>
-
-    <div class="card" data-inc="groups">
-      <h2>Rebuild sheet: access groups</h2>
-      <p class="mute">Use this to recreate each group's doors and schedule in Qumulex.</p>
-      <div id="perms"></div>
-    </div>
-
-    <div class="card" data-inc="schedules">
-      <h2>Schedules (AxTrax time zones)</h2>
-      <div class="scroll"><table class="stack" id="tzTbl"></table></div>
-      <h3>Holidays</h3>
-      <div class="scroll"><table class="stack" id="holTbl"></table></div>
-    </div>
-
-    <div class="card" data-inc="hardware">
-      <h2>Panels and doors</h2>
-      <div id="hw"></div>
-    </div>
-
-    <div class="card" data-inc="hardware" id="placesCard">
-      <h2>Places</h2>
-      <p class="mute">In Qumulex a permission on a place opens every door whose <b>To</b> place is that place or anything under it. The tree below is a starting proposal, and the check under it shows whether each AxTrax group can still be given exactly its doors.</p>
+      <h3>Place tree</h3>
       <label class="block">Room words (a door whose name contains one opens from Inside into that room)
         <input type="text" id="plWords"></label>
       <div class="btns" style="margin-top:0"><button id="plRebuild">Rebuild proposal</button><span class="mute" style="align-self:center">Starts over from the AxTrax data and drops your edits.</span></div>
@@ -183,10 +151,6 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
         </div>
         <div class="qx qx-detail" id="qxDetail"></div>
       </div>
-
-      <h3>Permission check</h3>
-      <p id="plCheckSum"></p>
-      <div class="scroll"><table class="stack" id="plCheck"></table></div>
 
       <h3>Doors</h3>
       <p id="plSummary" class="mute"></p>
@@ -207,6 +171,44 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
       <div class="btns"><button class="primary" id="plApply">Apply answer</button></div>
       <p id="plApplyMsg"></p>
     </div>
+    <div class="card" data-inc="groups">
+      <h2>Rebuild sheet: access groups</h2>
+      <p class="mute">Use this to recreate each group's doors and schedule in Qumulex.</p>
+      <div id="perms"></div>
+    </div>
+
+    <div class="card" data-inc="people">
+      <h2>4. People options</h2>
+      <label class="opt"><input type="checkbox" id="optUnauth" checked><span>Skip people in the <b>Unauthorized</b> system group</span></label>
+      <label class="opt"><input type="checkbox" id="optExpired"><span>Skip people whose AxTrax valid-until date has passed (Qumulex can't import expiry dates, so anyone you keep stays active)</span></label>
+      <label class="opt"><input type="checkbox" id="optDept" checked><span>Put the AxTrax department name in the Department column</span></label>
+      <label class="opt"><input type="checkbox" id="optJob" checked><span>Put the AxTrax Position field in JobTitle</span></label>
+    </div>
+
+    <div class="card">
+      <h2>5. Download</h2>
+      <p id="sumLine"></p>
+      <div class="btns">
+        <button class="primary" id="dlImport" data-inc="people">Qumulex import CSV</button>
+        <button id="dlReview" data-inc="people">Review list CSV</button>
+        <button id="dlPerms" data-inc="groups">Permissions sheet CSV</button>
+        <button id="dlDoors" data-inc="hardware">Panels and doors CSV</button>
+        <button id="printBtn" data-inc="groups schedules hardware">Print rebuild sheet</button>
+      </div>
+    </div>
+
+    <div class="card" data-inc="schedules">
+      <h2>Schedules (AxTrax time zones)</h2>
+      <div class="scroll"><table class="stack" id="tzTbl"></table></div>
+      <h3>Holidays</h3>
+      <div class="scroll"><table class="stack" id="holTbl"></table></div>
+    </div>
+
+    <div class="card" data-inc="hardware">
+      <h2>Panels and doors</h2>
+      <div id="hw"></div>
+    </div>
+
     <div class="qx qx-pop hide" id="qxPop" role="dialog" aria-label="Choose a place">
       <div class="qx-search"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 6.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zm-1 4.2 3.6 3.6-1 1-3.6-3.6"/></svg><input type="text" id="qxPopFind" placeholder="Search Places" aria-label="Search places"></div>
       <div class="qx-links"><button class="qx-link" id="qxPopExpand">Expand All</button><button class="qx-link" id="qxPopCollapse">Collapse All</button></div>
@@ -1102,11 +1104,17 @@ if (typeof module !== 'undefined') module.exports = AX;
     $('plCheckSum').innerHTML = bad.length
       ? `<span class="warn-t"><b>${bad.length} of ${G.length}</b> group permissions would open doors they can't open in AxTrax.</span> Use <b>Split places by access</b>, or move those doors to their own places.`
       : `<span class="ok-t"><b>All ${G.length}</b> group permissions match AxTrax exactly.</span>`;
-    $('plCheck').innerHTML = '<thead><tr><th>AxTrax group</th><th>Schedule</th><th>Qumulex group</th><th>Grant on places</th><th>Result</th></tr></thead><tbody>' +
-      G.map(r => `<tr><td>${esc(r.group.name)}</td><td>${esc(r.group.schedule)}</td><td>${esc(groupMap[r.group.groupId] || '')}</td>` +
-        `<td>${r.places.map(id => `<span title="${esc(AX.pl.path(PM, id))}">${esc(P(id).name)}</span>`).join('<br>')}</td>` +
-        `<td>${r.exact ? `<span class="tag ok">Exact: ${r.group.doors.size} doors</span>` :
-          `<span class="tag warn">Opens ${r.extra.length} extra door${r.extra.length === 1 ? '' : 's'}</span><br><span class="mute">${esc(r.extra.slice(0, 6).map(d => d.name).join(', '))}${r.extra.length > 6 ? '…' : ''}</span>`}</td></tr>`).join('') + '</tbody>';
+    // one row per Qumulex permission: Group + Place + Schedule
+    $('plCheck').innerHTML = '<thead><tr><th>AxTrax group</th><th>Qumulex group</th><th>Place</th><th>Schedule</th><th>Result</th></tr></thead><tbody>' +
+      G.map(r => {
+        const res = r.exact ? `<span class="tag ok">Exact: ${r.group.doors.size} door${r.group.doors.size === 1 ? '' : 's'}</span>` :
+          `<span class="tag warn">Opens ${r.extra.length} extra door${r.extra.length === 1 ? '' : 's'}</span><br><span class="mute">${esc(r.extra.slice(0, 6).map(d => d.name).join(', '))}${r.extra.length > 6 ? '…' : ''}</span>`;
+        return r.places.map((id, i) => `<tr><td>${esc(r.group.name)}${r.places.length > 1 ? ` <span class="mute">(${i + 1} of ${r.places.length})</span>` : ''}</td>` +
+          `<td>${esc(groupMap[r.group.groupId] || '')}</td><td><span title="${esc(AX.pl.path(PM, id))}">${esc(P(id).name)}</span></td><td>${esc(r.group.schedule)}</td>` +
+          `<td>${i === 0 ? res : ''}</td></tr>`).join('');
+      }).join('') + '</tbody>';
+    const n = G.reduce((a, r) => a + r.places.length, 0);
+    $('plCheckSum').innerHTML += ` <span class="mute">${n} permission${n === 1 ? '' : 's'} to create.</span>`;
   }
   function plDraw() { if (!PM) return; plDrawTree(); plDrawDetail(); plDrawDoors(); plDrawCheck(); }
 
