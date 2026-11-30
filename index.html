@@ -34,6 +34,9 @@ th{font-weight:600;color:var(--mute);font-size:13px}
 /* alternating row shading for long lists */
 :root{--stripe:light-dark(#f3f4f6,#24272b)}
 tbody tr:nth-child(even) td{background:var(--stripe)}
+#plCheck tbody tr td{background:none}#plCheck tbody:nth-of-type(even) tr td{background:var(--stripe)}
+#plCheck tr.sumrow{cursor:pointer}#plCheck tr.sub td{border-bottom-style:dashed}
+.disc{border:0;background:none;color:inherit;font:inherit;padding:0 4px;cursor:pointer;min-height:0}
 #perms>details{padding:2px 10px;border-radius:6px}#perms>details:nth-child(even of :not(.hide)){background:var(--stripe)}
 @media print{tbody tr:nth-child(even) td{background:#f3f4f6;-webkit-print-color-adjust:exact;print-color-adjust:exact}}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 input[type=text]{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%;min-width:140px}
@@ -142,6 +145,7 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
       <h3>Permission check</h3>
       <p class="mute">Each row is one Qumulex permission to create: Group + Place + Schedule.</p>
       <p id="plCheckSum"></p>
+      <div class="btns hide" id="plCheckBar" style="margin:0 0 8px"><button id="plCheckOpen">Expand all</button><button id="plCheckClose">Collapse all</button></div>
       <div class="scroll"><table class="stack" id="plCheck"></table></div>
 
       <h3>Place tree</h3>
@@ -1849,16 +1853,25 @@ if (typeof module !== 'undefined') module.exports = AX;
       ? `<span class="warn-t"><b>${bad.length}</b> can't be matched exactly, so ${bad.reduce((a, r) => a + r.missing.length, 0)} of their doors are left out rather than giving anyone a door they didn't have in AxTrax.</span> Use <b>Re-run split by access</b>, or give those doors their own places, to bring them back.`
       : `<span class="ok-t">Every one matches AxTrax exactly: nobody gains or loses a door.</span>`);
     // one row per Qumulex permission: Group + Place + Schedule
-    $('plCheck').innerHTML = '<thead><tr><th>AxTrax group</th><th>Qumulex group</th><th>Place</th><th>Schedule</th><th>Result</th></tr></thead><tbody>' +
-      G.map(r => {
+    const sched = r => `${esc(r.group.schedule)}${r.group.qx.kind === 'always' && r.group.schedule.toLowerCase() !== 'always' ? ' <span class="mute">(= Always)</span>' : ''}${r.group.qx.kind === 'create' ? ' <span class="mute">(create)</span>' : ''}`;
+    const ppl = r => { const n = r.group.people || 0; return `<span class="tag${n ? '' : ' warn'}">${n} ${n === 1 ? 'person' : 'people'}</span>`; };
+    // one <tbody> per group: groups needing several permissions show one summary row; click it to list each place
+    $('plCheck').innerHTML = '<thead><tr><th>AxTrax group</th><th>Qumulex group</th><th>Place</th><th>Schedule</th><th>Result</th></tr></thead>' +
+      G.map((r, gi) => {
         const empty = r.group.qx.kind === 'never' ? `<br><span class="tag warn">No hours, same as Never: can be skipped</span>` : '';
         const res = (r.exact ? `<span class="tag ok" title="These Qumulex permissions open exactly the doors this group opens in AxTrax: none extra, none missing.">Same ${r.group.doors.size} door${r.group.doors.size === 1 ? '' : 's'} as AxTrax</span>` :
           `<span class="tag warn" title="Granting these doors would also open doors this group can't open in AxTrax, so they are left out. Note them for the customer, or split the places so they can be granted on their own.">Left out: ${r.missing.length} of ${r.group.doors.size} door${r.group.doors.size === 1 ? '' : 's'}</span><br><span class="mute">${esc(r.missing.slice(0, 6).map(d => d.name).join(', '))}${r.missing.length > 6 ? '…' : ''}</span>`) + empty;
-        if (!r.places.length) return `<tr><td>${esc(r.group.name)}</td><td>${esc(groupMap[r.group.groupId] || '')}</td><td><span class="mute">(no permission)</span></td><td>${esc(r.group.schedule)}</td><td>${res}</td></tr>`;
-        return r.places.map((id, i) => `<tr><td>${esc(r.group.name)}${r.places.length > 1 ? ` <span class="mute">(${i + 1} of ${r.places.length})</span>` : ''}</td>` +
-          `<td>${esc(groupMap[r.group.groupId] || '')}</td><td><span title="${esc(AX.pl.path(PM, id))}">${esc(P(id).name)}</span></td><td>${esc(r.group.schedule)}${r.group.qx.kind === 'always' && r.group.schedule.toLowerCase() !== 'always' ? ' <span class="mute">(= Always)</span>' : ''}${r.group.qx.kind === 'create' ? ' <span class="mute">(create)</span>' : ''}</td>` +
-          `<td>${i === 0 ? res : ''}</td></tr>`).join('');
-      }).join('') + '</tbody>';
+        const qg = esc(groupMap[r.group.groupId] || '');
+        if (r.places.length <= 1) {
+          const id = r.places[0];
+          return `<tbody><tr><td>${esc(r.group.name)} ${ppl(r)}</td><td>${qg}</td><td>${id ? `<span title="${esc(AX.pl.path(PM, id))}">${esc(P(id).name)}</span>` : '<span class="mute">(no permission)</span>'}</td><td>${sched(r)}</td><td>${res}</td></tr></tbody>`;
+        }
+        const names = r.places.map(id => P(id).name);
+        return `<tbody class="multi"><tr class="sumrow" data-gi="${gi}"><td><button class="disc" aria-expanded="false" aria-label="Show the ${r.places.length} permissions for ${esc(r.group.name)}">▸</button> ${esc(r.group.name)} ${ppl(r)}</td><td>${qg}</td>` +
+          `<td><b>${r.places.length} permissions</b> <span class="mute">${esc(names.slice(0, 3).join(', '))}${names.length > 3 ? ` +${names.length - 3} more` : ''}</span></td><td>${sched(r)}</td><td>${res}</td></tr>` +
+          r.places.map((id, i) => `<tr class="sub hide"><td class="mute" style="padding-left:34px">${i + 1} of ${r.places.length}</td><td>${qg}</td><td><span title="${esc(AX.pl.path(PM, id))}">${esc(P(id).name)}</span></td><td>${sched(r)}</td><td></td></tr>`).join('') + '</tbody>';
+      }).join('');
+    $('plCheckBar').classList.toggle('hide', !G.some(r => r.places.length > 1));
     const n = G.reduce((a, r) => a + r.places.length, 0), skip = G.filter(r => r.group.qx.kind === 'never').reduce((a, r) => a + r.places.length, 0);
     const mk = [...new Set(G.filter(r => r.group.qx.kind === 'create').map(r => r.group.schedule))];
     const multi = G.filter(r => r.places.length > 1).length;
@@ -1889,6 +1902,10 @@ if (typeof module !== 'undefined') module.exports = AX;
   $('qxSplit').addEventListener('click', () => { const n = AX.splitByAccess(PM); plDraw(); $('plApplyMsg').textContent = n ? `Added ${n} place${n === 1 ? '' : 's'} so each group can be given exactly its doors. Rename them to something the customer recognizes.` : 'Nothing to split: every place already holds doors used by the same groups.'; });
   $('plWords').value = AX.DEFAULT_ROOM_WORDS.join(', ');
   $('plRebuild').addEventListener('click', () => { plInit(); $('plApplyMsg').textContent = ''; });
+  const chkToggle = (tb, open) => { tb.querySelectorAll('tr.sub').forEach(t => t.classList.toggle('hide', !open)); const btn = tb.querySelector('.disc'); if (btn) { btn.textContent = open ? '▾' : '▸'; btn.setAttribute('aria-expanded', open); } };
+  $('plCheck').addEventListener('click', e => { const row = e.target.closest('tr.sumrow'); if (!row) return; const tb = row.parentElement; chkToggle(tb, tb.querySelector('tr.sub').classList.contains('hide')); });
+  $('plCheckOpen').addEventListener('click', () => $('plCheck').querySelectorAll('tbody.multi').forEach(tb => chkToggle(tb, true)));
+  $('plCheckClose').addEventListener('click', () => $('plCheck').querySelectorAll('tbody.multi').forEach(tb => chkToggle(tb, false)));
   $('permsOpen').addEventListener('click', () => document.querySelectorAll('#perms details:not(.hide)').forEach(d => d.open = true));
   $('permsClose').addEventListener('click', () => document.querySelectorAll('#perms details').forEach(d => d.open = false));
   $('permsFind').addEventListener('input', () => {
