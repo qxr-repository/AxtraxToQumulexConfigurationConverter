@@ -41,11 +41,54 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
 .tag.warn{color:var(--warn);border-color:currentColor}.tag.ok{color:var(--ok);border-color:currentColor}
 .scroll{overflow-x:auto}#err{color:var(--acc);font-weight:500}
 .hide{display:none}
+/* Qumulex look (always dark, like the Qumulex web app) */
+.qx{--qbg:#1b1c1f;--qrow:#232427;--qline:#303237;--qink:#e6e7e9;--qmute:#a9adb4;--qsel:#2b5fae;--qsub:#3a3d43;--qblue:#2f7be0;
+  background:var(--qbg);color:var(--qink);border:1px solid var(--qline);border-radius:6px;font-size:14px;color-scheme:dark}
+.qxwrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;margin:14px 0}
+@media(max-width:760px){.qxwrap{grid-template-columns:1fr}}
+.qx-tools{display:flex;gap:8px;flex-wrap:wrap;padding:10px;border-bottom:1px solid var(--qline)}
+.qx-btn{background:var(--qblue);border:0;color:#fff;border-radius:4px;min-height:36px;padding:0 12px;font-weight:500;display:inline-flex;gap:6px;align-items:center;font-size:14px}
+.qx-btn svg{width:14px;height:14px;fill:#fff}
+.qx-btn.sec{background:#3a3d43}
+.qx-search{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--qline)}
+.qx-search svg{width:15px;height:15px;fill:none;stroke:var(--qmute);stroke-width:1.6}
+.qx-search input{background:transparent;border:0;color:var(--qink);font-size:15px;min-width:0;width:100%;padding:4px 0}
+.qx-search input:focus-visible{outline:none}
+.qx-links{display:flex;justify-content:flex-end;gap:28px;padding:6px 14px;border-bottom:1px solid var(--qline)}
+.qx-link{background:none;border:0;color:var(--qmute);font-size:13.5px;min-height:28px;padding:0;text-decoration:underline dotted;text-underline-offset:4px;cursor:pointer}
+.qx-link:hover{color:var(--qink)}
+.qx-tree{max-height:420px;overflow:auto}
+.qx-row{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 10px;border-bottom:1px solid var(--qline);cursor:pointer;user-select:none}
+.qx-row:hover{background:#2a2c30}
+.qx-row.sub{background:var(--qsub)}
+.qx-row.sel{background:var(--qsel);font-weight:600}
+.qx-row .car{width:14px;flex:none;display:inline-flex;justify-content:center;color:var(--qink);font-size:11px}
+.qx-row svg{width:16px;height:16px;flex:none}
+.qx-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qx-row .ct{margin-left:auto;color:var(--qmute);font-size:12px;font-weight:400;white-space:nowrap}
+.qx-row.sel .ct{color:#dbe6f7}
+.qx-detail{padding:14px}
+.qx-detail h4{margin:0 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+.qx-detail h4 svg{width:18px;height:18px;flex:none}
+.qx-detail label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--qmute);margin-bottom:10px}
+.qx-detail input,.qx-detail select,.qx-pick{background:#141517;border:1px solid var(--qline);color:var(--qink);border-radius:4px;min-height:40px;padding:0 10px;font-size:15px}
+.qx-detail ul{margin:6px 0 0;padding-left:18px;max-height:220px;overflow:auto}
+.qx-detail li{margin:2px 0}
+.qx-pick{display:flex;align-items:center;gap:8px;width:100%;min-width:170px;text-align:left;cursor:pointer;background:var(--qbg,#1b1c1f);color:#e6e7e9;border-color:#303237;color-scheme:dark}
+.qx-pick svg{width:16px;height:16px;flex:none}
+.qx-pick .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qx-pick .chev{flex:none;opacity:.8}
+.qx-pop{position:absolute;z-index:50;width:340px;max-width:calc(100vw - 24px);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.qx-foot{border-top:1px solid var(--qline);padding:10px 14px}
+.qx-add{color:#7fb2ff;text-decoration:none;font-size:14px}
+.qx-addrow{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--qline)}
+.qx-addrow input{flex:1;background:#141517;border:1px solid var(--qline);color:var(--qink);border-radius:4px;min-height:36px;padding:0 8px;font-size:15px}
+.ok-t{color:var(--ok)}.warn-t{color:var(--acc)}
+@media print{.qx-tree{max-height:none}.qx-pop{display:none}}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:12px}
 .pgrid label,label.block{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
 label.block{margin-bottom:10px}
 textarea{font:inherit;font-size:14px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
-#plTbl input,#plSpareTbl input{min-width:120px}
 select{font:inherit;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:40px}
 details summary{cursor:pointer;font-weight:500;min-height:32px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
@@ -124,34 +167,51 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
     </div>
 
     <div class="card" data-inc="hardware" id="placesCard">
-      <h2>Places: From and To for each door</h2>
-      <p class="mute">Every Qumulex door needs a From place and a To place. AxTrax doesn't have places, so this is a starting proposal. Check it with the customer and edit any door below.</p>
-      <div class="pgrid">
-        <label>Outside place<input type="text" id="plOutside" value="Outside"></label>
-        <label>Inside place<input type="text" id="plInside" value="Inside"></label>
-        <label>Spare doors place<input type="text" id="plSpare" value="Not in use"></label>
-      </div>
+      <h2>Places</h2>
+      <p class="mute">In Qumulex a permission on a place opens every door whose <b>To</b> place is that place or anything under it. The tree below is a starting proposal, and the check under it shows whether each AxTrax group can still be given exactly its doors.</p>
       <label class="block">Room words (a door whose name contains one opens from Inside into that room)
         <input type="text" id="plWords"></label>
-      <p id="plSummary"></p>
-      <div class="scroll"><table class="stack" id="plTbl"></table></div>
-      <details id="plSpareBox"><summary>Spare door outputs</summary><div class="scroll"><table class="stack" id="plSpareTbl"></table></div></details>
-      <datalist id="plList"></datalist>
-      <h3>Place list</h3>
-      <div class="scroll"><table class="stack" id="plPlaces"></table></div>
+      <div class="btns" style="margin-top:0"><button id="plRebuild">Rebuild proposal</button><span class="mute" style="align-self:center">Starts over from the AxTrax data and drops your edits.</span></div>
+
+      <div class="qxwrap">
+        <div class="qx" id="qxTreePanel">
+          <div class="qx-tools"><button class="qx-btn" id="qxCreate"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1a5 5 0 0 0-5 5c0 3.6 5 9 5 9s5-5.4 5-9a5 5 0 0 0-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>Create Place</button>
+            <button class="qx-btn" id="qxSplit">Split places by access</button></div>
+          <div class="qx-search"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 6.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zm-1 4.2 3.6 3.6-1 1-3.6-3.6"/></svg><input type="text" id="qxFind" placeholder="Search Places" aria-label="Search places"></div>
+          <div class="qx-links"><button class="qx-link" id="qxExpand">Expand All</button><button class="qx-link" id="qxCollapse">Collapse All</button></div>
+          <div class="qx-tree" id="qxTree" role="tree"></div>
+        </div>
+        <div class="qx qx-detail" id="qxDetail"></div>
+      </div>
+
+      <h3>Permission check</h3>
+      <p id="plCheckSum"></p>
+      <div class="scroll"><table class="stack" id="plCheck"></table></div>
+
+      <h3>Doors</h3>
+      <p id="plSummary" class="mute"></p>
+      <div class="scroll"><table class="stack qx-doors" id="plTbl"></table></div>
+      <details id="plSpareBox"><summary>Spare door outputs</summary><div class="scroll"><table class="stack qx-doors" id="plSpareTbl"></table></div></details>
+
       <div class="btns">
         <button id="dlPlaces">Places CSV</button>
         <button id="dlDoorPlaces">Door From/To CSV</button>
-        <button id="plReset">Reset to proposal</button>
+        <button id="dlPlacePerms">Permissions by place CSV</button>
       </div>
       <h3>Work it through with Claude</h3>
-      <p class="mute">Copies the door list (door, panel, reader and group names only, no people) as a ready-made request. Paste it into Claude, talk it through, then paste Claude's answer below.</p>
+      <p class="mute">Copies the place tree, the doors, and which groups use each door (names only, no people or cards) as a ready-made request. Paste it into Claude, talk it through, then paste Claude's answer below.</p>
       <div class="btns"><button id="plCopy">Copy for Claude</button></div>
       <textarea id="plCopyOut" class="hide" rows="6" readonly aria-label="Request for Claude"></textarea>
       <label class="block" style="margin-top:12px">Claude's answer
-        <textarea id="plReply" rows="6" placeholder="Paste the reply with the Panel,DoorNumber,Door,From,To and Place,Parent lists"></textarea></label>
+        <textarea id="plReply" rows="6" placeholder="Paste the reply with the Place,Type,Parent and Panel,DoorNumber,Door,From,To lists"></textarea></label>
       <div class="btns"><button class="primary" id="plApply">Apply answer</button></div>
       <p id="plApplyMsg"></p>
+    </div>
+    <div class="qx qx-pop hide" id="qxPop" role="dialog" aria-label="Choose a place">
+      <div class="qx-search"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 6.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zm-1 4.2 3.6 3.6-1 1-3.6-3.6"/></svg><input type="text" id="qxPopFind" placeholder="Search Places" aria-label="Search places"></div>
+      <div class="qx-links"><button class="qx-link" id="qxPopExpand">Expand All</button><button class="qx-link" id="qxPopCollapse">Collapse All</button></div>
+      <div class="qx-tree" id="qxPopTree" role="tree"></div>
+      <div class="qx-foot" id="qxPopFoot"><button class="qx-link qx-add" id="qxPopAdd">+ Add place</button></div>
     </div>
 
     <div class="card" data-inc="people schedules">
@@ -638,56 +698,156 @@ AX.cleanName = function (name) {
   s = s.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
   return s.replace(/\s+/g, ' ').trim();
 };
-AX.proposePlaces = function (t, opts = {}) {
+/* Place model, shaped like Qumulex: Customer -> Site(s) -> areas (nested).
+   A Qumulex permission on a place opens every door whose TO place is that place or anything under it. */
+AX.buildPlaceModel = function (t, opts = {}) {
   const T = n => t[n] || [];
-  const outside = (opts.outside || 'Outside').trim(), inside = (opts.inside || 'Inside').trim(), spare = (opts.notInUse || 'Not in use').trim();
   const words = (opts.roomWords || AX.DEFAULT_ROOM_WORDS).map(w => w.trim().toLowerCase()).filter(Boolean);
+  const wordRx = words.map(w => new RegExp('(^|[^a-z])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)', 'i'));
+  const places = []; let seq = 0;
+  const add = (name, type, parent, extra = {}) => { const p = { id: 'p' + (++seq), name, type, parent: parent || null, ...extra }; places.push(p); return p; };
+  const customer = add((opts.customer || 'Customer').trim(), 'customer', null);
+  // one Qumulex site per AxTrax site that has panels
+  const netSite = Object.fromEntries(T('tblNetworks').map(n => [n.IdNetwork, n.SiteID || '1']));
+  const panelSite = Object.fromEntries(T('tblPanel').map(p => [p.IdPanel, netSite[p.IdNetwork] || '1']));
+  const axSites = T('tblSite').length ? T('tblSite') : [{ IdSite: '1', tDescSite: '' }];
+  const usedSites = new Set(Object.values(panelSite));
+  const siteOf = {};
+  for (const s of axSites) {
+    if (usedSites.size && !usedSites.has(s.IdSite)) continue;
+    const given = (opts.siteNames || {})[s.IdSite];
+    const nm = (given || (!s.tDescSite || /^default site$/i.test(s.tDescSite) ? 'Main Site' : s.tDescSite)).trim();
+    const site = add(nm, 'site', customer.id, { axSite: s.IdSite });
+    siteOf[s.IdSite] = { site, outside: add(opts.outside || 'Outside', 'area', site.id), inside: add(opts.inside || 'Inside', 'area', site.id), spare: null };
+  }
+  const firstSite = Object.values(siteOf)[0] || (siteOf['1'] = (() => { const site = add('Main Site', 'site', customer.id); return { site, outside: add('Outside', 'area', site.id), inside: add('Inside', 'area', site.id) }; })());
+  // AxTrax access areas (skip the root, e.g. "Global") become nested areas under the first site
+  const axAreas = Object.fromEntries(T('tblAccessArea').map(a => [a.IdAccessArea, a]));
+  const isRoot = a => !a || !a.IdParent || a.IdParent === '0';
+  const areaPlace = {};
+  const areaFor = id => { const a = axAreas[id]; if (isRoot(a)) return null; if (areaPlace[id]) return areaPlace[id];
+    const par = areaFor(a.IdParent); return (areaPlace[id] = add((a.tDescAccessArea || 'Area ' + id).trim(), 'area', (par || firstSite.site).id, { source: 'Access area' })); };
+  for (const id of Object.keys(axAreas)) areaFor(id);
+  const areaOfReader = {};
+  for (const ar of T('tblAreaReaders')) if (areaPlace[ar.IdAccessArea]) areaOfReader[ar.IdReader] = { place: areaPlace[ar.IdAccessArea], exit: ar.bExit === 'True', ax: axAreas[ar.IdAccessArea] };
+
+  // doors, readers, groups
   const panels = Object.fromEntries(T('tblPanel').map(p => [p.IdPanel, p.tDescPanel]));
-  const groupsById = Object.fromEntries(T('tblAccessGroup').map(g => [g.IdAccessGroup, g.tDescAccessGroup]));
   const readersByDoor = {};
   for (const r of T('tblReader')) (readersByDoor[r.IdDoor] = readersByDoor[r.IdDoor] || []).push(r);
   const doorOfReader = Object.fromEntries(T('tblReader').map(r => [r.IdReader, r.IdDoor]));
-  // which groups use which doors
-  const doorsOfGroup = {}, groupsOfDoor = {};
+  // One Qumulex permission = group + places + schedule, so translate each (AxTrax group, time zone) pair.
+  const tzName = Object.fromEntries(T('tblTimezone').map(z => [z.IdTimezone, z.tDescTimezone]));
+  const ruleDoors = {};
   for (const a of T('tblAccessTimeReader')) {
     const d = doorOfReader[a.IdReader]; if (d == null) continue;
-    (doorsOfGroup[a.IdAccessGroup] = doorsOfGroup[a.IdAccessGroup] || new Set()).add(d);
-    (groupsOfDoor[d] = groupsOfDoor[d] || new Set()).add(a.IdAccessGroup);
+    const k = a.IdAccessGroup + '@' + a.IdTimeZone;
+    (ruleDoors[k] = ruleDoors[k] || { groupId: a.IdAccessGroup, tz: a.IdTimeZone, doors: new Set() }).doors.add(d);
   }
-  const allDoors = T('tblDoor').length;
-  const partial = Object.keys(doorsOfGroup).filter(g => doorsOfGroup[g].size < allDoors);
-  const inUse = d => partial.length ? partial.some(g => doorsOfGroup[g].has(d)) : !!groupsOfDoor[d];
-  // access areas (skip the root, e.g. "Global")
-  const areas = Object.fromEntries(T('tblAccessArea').map(a => [a.IdAccessArea, { name: (a.tDescAccessArea || '').trim(), parent: a.IdParent, root: !a.IdParent || a.IdParent === '0' }]));
-  const areaName = id => { const a = areas[id]; return !a || a.root ? outside : a.name; };
-  const areaOfReader = {};
-  for (const ar of T('tblAreaReaders')) if (areas[ar.IdAccessArea] && !areas[ar.IdAccessArea].root) areaOfReader[ar.IdReader] = { area: ar.IdAccessArea, exit: ar.bExit === 'True' };
-  const wordRx = words.map(w => new RegExp('(^|[^a-z])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)', 'i'));
-
+  const gName = Object.fromEntries(T('tblAccessGroup').map(g => [g.IdAccessGroup, g.tDescAccessGroup]));
+  const tzPerGroup = {};
+  for (const r of Object.values(ruleDoors)) (tzPerGroup[r.groupId] = tzPerGroup[r.groupId] || new Set()).add(r.tz);
+  const groups = Object.entries(ruleDoors).map(([k, r]) => ({ id: k, groupId: r.groupId, tz: r.tz, schedule: tzName[r.tz] || r.tz,
+    name: tzPerGroup[r.groupId].size > 1 ? `${gName[r.groupId] || r.groupId} (${tzName[r.tz] || r.tz})` : (gName[r.groupId] || r.groupId), doors: r.doors }))
+    .sort((a, b) => b.doors.size - a.doors.size || a.name.localeCompare(b.name));
+  const allDoors = T('tblDoor').length, partial = groups.filter(g => g.doors.size < allDoors);
+  const groupsOfDoor = d => groups.filter(g => g.doors.has(d)).map(g => g.name);
+  const inUse = d => partial.length ? partial.some(g => g.doors.has(d)) : groups.some(g => g.doors.has(d));
   const doors = T('tblDoor').map(d => {
-    const rs = readersByDoor[d.IdDoor] || [];
+    const rs = readersByDoor[d.IdDoor] || [], S = siteOf[panelSite[d.IdPanel]] || firstSite;
     const label = AX.cleanName(d.tDescDoor) || rs.map(r => AX.cleanName(r.tDescReader)).find(Boolean) || '';
+    let from = S.outside, to = S.inside, source = 'Default', note = '';
     const used = inUse(d.IdDoor);
-    let from = outside, to = inside, source = 'Default', note = '';
-    const entry = rs.map(r => areaOfReader[r.IdReader]).find(x => x && !x.exit), exit = rs.map(r => areaOfReader[r.IdReader]).find(x => x && x.exit);
-    if (!used) { from = outside; to = spare; source = 'Spare'; }
-    else if (entry) { to = areas[entry.area].name; from = exit ? areas[exit.area].name === to ? areaName(areas[entry.area].parent) : areas[exit.area].name : areaName(areas[entry.area].parent); source = 'Access area'; }
-    else if (exit) { from = areas[exit.area].name; to = areaName(areas[exit.area].parent); source = 'Access area'; }
+    const ent = rs.map(r => areaOfReader[r.IdReader]).find(x => x && !x.exit), ext = rs.map(r => areaOfReader[r.IdReader]).find(x => x && x.exit);
+    if (!used) { if (!S.spare) S.spare = add(opts.notInUse || 'Not in use', 'area', S.site.id); from = S.outside; to = S.spare; source = 'Spare'; }
+    else if (ent) { to = ent.place; const par = areaFor(ent.ax.IdParent); from = ext && ext.place !== ent.place ? ext.place : (par || S.outside); source = 'Access area'; }
+    else if (ext) { from = ext.place; to = areaFor(ext.ax.IdParent) || S.outside; source = 'Access area'; }
     else {
       const hay = [d.tDescDoor, ...rs.map(r => r.tDescReader)].map(AX.cleanName).join(' | ').toLowerCase();
       const hit = words.find((w, i) => wordRx[i].test(hay));
-      if (hit && label) { from = inside; to = label; source = 'Room keyword'; note = hit; }
+      if (hit && label) { let room = places.find(p => p.parent === S.inside.id && p.name.toLowerCase() === label.toLowerCase());
+        if (!room) room = add(label, 'area', S.inside.id, { source: 'Room keyword' });
+        from = S.inside; to = room; source = 'Room keyword'; note = hit; }
     }
     return { id: d.IdDoor, panelId: d.IdPanel, panel: panels[d.IdPanel] || d.IdPanel, number: d.wDoorNumber, name: d.tDescDoor, label,
-      readers: rs.map(r => r.tDescReader).join('; '), groups: [...(groupsOfDoor[d.IdDoor] || [])].map(g => groupsById[g] || g).join(', '),
-      inUse: used, from, to, source, note };
+      readers: rs.map(r => r.tDescReader).join('; '), groups: groupsOfDoor(d.IdDoor).join(', '), inUse: used, from: from.id, to: to.id, source, note };
   }).sort((a, b) => (+a.panelId - +b.panelId) || (+a.number - +b.number));
-  // place list with a proposed parent ('' = top level)
-  const parentOf = { [outside]: '', [inside]: '' };
-  for (const a of Object.values(areas)) if (!a.root && a.name) parentOf[a.name] = areaName(a.parent) === outside ? '' : areaName(a.parent);
-  if (doors.some(d => d.to === spare)) parentOf[spare] = '';
-  for (const d of doors) for (const p of [d.from, d.to]) if (p && !(p in parentOf)) parentOf[p] = inside;
-  return { doors, parentOf, names: { outside, inside, spare } };
+  return { places, doors, groups, seq };
+};
+AX.pl = {
+  byId: m => Object.fromEntries(m.places.map(p => [p.id, p])),
+  children: (m, id) => m.places.filter(p => p.parent === id),
+  path: (m, id, sep = ' > ') => { const by = AX.pl.byId(m), out = []; let p = by[id]; while (p) { out.unshift(p.name); p = by[p.parent]; } return out.join(sep); },
+  subtree: (m, id) => { const out = new Set([id]); let grew = true; while (grew) { grew = false; for (const p of m.places) if (p.parent && out.has(p.parent) && !out.has(p.id)) { out.add(p.id); grew = true; } } return out; },
+  doorsUnder: (m, id) => { const st = AX.pl.subtree(m, id); return m.doors.filter(d => st.has(d.to)); },
+  isUnder: (m, id, anc) => { const by = AX.pl.byId(m); let p = by[id]; while (p) { if (p.id === anc) return true; p = by[p.parent]; } return false; },
+};
+/* Translate each AxTrax access group into the fewest Qumulex place grants.
+   Start at each door's To place and climb while the parent still opens only doors the group may use. */
+AX.placeGrants = function (m) {
+  const by = AX.pl.byId(m), under = {};
+  const doorsUnderSet = id => under[id] || (under[id] = new Set(AX.pl.doorsUnder(m, id).map(d => d.id)));
+  return m.groups.map(g => {
+    const grants = new Set();
+    for (const d of m.doors.filter(x => g.doors.has(x.id))) {
+      let t = d.to; if (!by[t]) continue;
+      while (by[t].parent && [...doorsUnderSet(by[t].parent)].every(x => g.doors.has(x))) t = by[t].parent;
+      grants.add(t);
+    }
+    const top = [...grants].filter(id => ![...grants].some(o => o !== id && AX.pl.isUnder(m, id, o)));
+    const opened = new Set(top.flatMap(id => [...doorsUnderSet(id)]));
+    const extra = m.doors.filter(d => opened.has(d.id) && !g.doors.has(d.id));
+    const missing = m.doors.filter(d => g.doors.has(d.id) && !opened.has(d.id));
+    return { group: g, places: top, extra, missing, exact: !extra.length && !missing.length };
+  });
+};
+/* Split any place whose doors are used by different sets of groups into child places,
+   one per set, so every group can be granted exactly its doors. */
+AX.splitByAccess = function (m) {
+  let made = 0;
+  const sig = d => m.groups.filter(g => g.doors.has(d.id)).map(g => g.name).sort();
+  for (const p of [...m.places]) {
+    const direct = m.doors.filter(d => d.to === p.id && d.inUse);
+    const sigs = new Map();
+    for (const d of direct) { const k = sig(d).join('\u0001'); if (!sigs.has(k)) sigs.set(k, []); sigs.get(k).push(d); }
+    if (sigs.size < 2) continue;
+    const lists = [...sigs.keys()].map(k => k ? k.split('\u0001') : []);
+    const common = lists[0].filter(n => lists.every(l => l.includes(n)));
+    // Doors only the common groups use stay on this place. Every other set of extra groups gets a child
+    // place, nested under the child whose extra groups are the largest subset of its own, so a grant on
+    // the outer child also covers the doors everyone in it may use.
+    const items = [...sigs.entries()].map(([k, ds]) => ({ ds, extra: (k ? k.split('\u0001') : []).filter(n => !common.includes(n)) }))
+      .sort((x, y) => x.extra.length - y.extra.length);
+    const kids = [];
+    for (const it of items) {
+      if (!it.extra.length) continue;                                   // stays on p
+      const host = kids.filter(k => k.extra.length < it.extra.length && k.extra.every(n => it.extra.includes(n))).sort((x, y) => y.extra.length - x.extra.length)[0];
+      const child = { id: 'p' + (++m.seq), name: `${it.extra.join(' + ')} doors`, type: 'area', parent: host ? host.place.id : p.id, source: 'Split by access' };
+      m.places.push(child); made++; kids.push({ extra: it.extra, place: child });
+      for (const d of it.ds) { d.to = child.id; d.source = 'Split by access'; }
+    }
+  }
+  // Second pass: a place can still hold doors directly while a place nested under it needs different
+  // access (e.g. Mech under Inside on a restricted schedule). A grant on the outer place would cover the
+  // inner one, so move the outer place's own doors into a child; the grant then skips the inner place.
+  for (let round = 0; round < 10; round++) {
+    let changed = false;
+    for (const r of AX.placeGrants(m)) {
+      if (r.exact) continue;
+      for (const gid of r.places) {
+        const g = m.places.find(p => p.id === gid);
+        const own = m.doors.filter(d => d.to === gid && d.inUse);
+        const kids = m.places.filter(p => p.parent === gid);
+        if (!own.length || !kids.length) continue;
+        const child = { id: 'p' + (++m.seq), name: `Other ${g.name} doors`, type: 'area', parent: gid, source: 'Split by access' };
+        m.places.push(child); made++; changed = true;
+        for (const d of own) { d.to = child.id; d.source = 'Split by access'; }
+      }
+      if (changed) break;                        // re-check everything after each change
+    }
+    if (!changed) break;
+  }
+  return made;
 };
 // One CSV (or markdown-table) line -> cells
 AX.splitRow = function (line) {
@@ -709,7 +869,7 @@ AX.parsePlacesReply = function (text) {
     if (!l || l.startsWith('```') || /^\|?\s*:?-{3,}/.test(l)) continue;
     const cells = AX.splitRow(l), low = cells.map(c => c.toLowerCase().replace(/\s+/g, ''));
     if (low[0] === 'panel' && low.includes('from') && low.includes('to')) { mode = 'doors'; hdr = low; continue; }
-    if (low[0] === 'place' && low[1] === 'parent') { mode = 'places'; hdr = low; continue; }
+    if (low[0] === 'place' && low.includes('parent')) { mode = 'places'; hdr = low; continue; }
     if (!mode || cells.length < 2) { if (cells.length < 2) mode = null; continue; }
     const o = Object.fromEntries(hdr.map((h, i) => [h, cells[i] || '']));
     if (mode === 'doors' && (o.from || o.to)) doors.push(o);
@@ -816,6 +976,7 @@ if (typeof module !== 'undefined') module.exports = AX;
     if (!i.people && !i.groups && !i.schedules && !i.hardware) parts.push('Nothing selected to bring over.');
     $('sumLine').innerHTML = parts.join(' ');
     applyInclude();
+    if (PM && !full) plDrawCheck();
 
     if (full) {
       $('groupTbl').innerHTML = '<thead><tr><th>AxTrax access group</th><th class="n">People</th><th class="n">Doors</th><th>Qumulex GroupID</th></tr></thead><tbody>' +
@@ -840,7 +1001,7 @@ if (typeof module !== 'undefined') module.exports = AX;
       $('holTbl').innerHTML = '<thead><tr><th>Date</th><th>Holiday</th><th>Every year</th><th>Enabled</th></tr></thead><tbody>' +
         result.holidays.map(h => `<tr><td>${esc(h.date)}</td><td>${esc(h.name)}</td><td>${h.every}</td><td>${h.enabled}</td></tr>`).join('') + '</tbody>';
 
-      plOver = {}; plParent = {}; plRender();
+      plInit();
       $('hw').innerHTML = result.panels.map(p => {
         const ds = result.doors.filter(d => d.panel === p.name);
         return `<h3>${esc(p.name)} ${p.ip ? '' : '<span class="tag warn">no IP: possibly unused</span>'}</h3>` +
@@ -859,105 +1020,227 @@ if (typeof module !== 'undefined') module.exports = AX;
   }
 
 
-  /* ---------- Places ---------- */
-  let plOver = {}, plParent = {}, plData = null;
-  const plOpts = () => ({ outside: $('plOutside').value || 'Outside', inside: $('plInside').value || 'Inside', notInUse: $('plSpare').value || 'Not in use',
-    roomWords: $('plWords').value.split(',').map(w => w.trim()).filter(Boolean) });
-  function plCompute() {
-    const P = AX.proposePlaces(tables, plOpts());
-    for (const d of P.doors) { const o = plOver[d.id]; if (o) { d.from = o.from; d.to = o.to; d.source = o.source; } }
-    const names = P.names, used = new Set([names.outside, names.inside]);
-    for (const d of P.doors) { if (d.from) used.add(d.from); if (d.to) used.add(d.to); }
-    const parent = {};
-    for (const p of used) parent[p] = p in plParent ? plParent[p] : (p in P.parentOf ? P.parentOf[p] : names.inside);
-    for (const p of Object.values(parent)) if (p && !(p in parent)) parent[p] = '';            // a parent that only Claude named
-    plData = { ...P, parent };
-    return plData;
+  /* ---------- Places (Qumulex-style tree) ---------- */
+  const ICON = {
+    customer: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#e6e7e9" d="M6 2h4a1 1 0 0 1 1 1v1h3a1 1 0 0 1 1 1v3H9v-1H7v1H1V5a1 1 0 0 1 1-1h3V3a1 1 0 0 1 1-1zm0 2h4V3H6zM1 9h6v1h2V9h6v4a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1z"/></svg>',
+    site: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#4cc38a" d="M8.5 2h6v12H11v-3H9.5v3h-1zm1.5 2v1.5h1.2V4zm2.3 0v1.5h1.2V4zM10 7v1.5h1.2V7zm2.3 0v1.5h1.2V7zM.8 9.2 4.5 6l3.7 3.2V14H5.6v-2.6H3.4V14H.8z"/></svg>',
+    area: '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="#e6e7e9" stroke-width="1.3"><rect x="1.7" y="1.7" width="12.6" height="12.6"/><path d="M1.7 7.5h4.8V1.7M9.2 14.3V10h5.1M9.2 7.5h5.1V5"/></svg>'
+  };
+  let PM = null, plSel = null, plCollapsed = new Set(), popCollapsed = new Set(), popFor = null;
+  const P = id => PM && PM.places.find(p => p.id === id);
+  function plInit() {
+    if (!tables || !tables.tblDoor) { PM = null; return; }
+    PM = AX.buildPlaceModel(tables, { roomWords: $('plWords').value.split(',').map(w => w.trim()).filter(Boolean) });
+    plSel = (PM.places.find(p => p.type === 'site') || PM.places[0]).id; plCollapsed = new Set();
+    plDraw();
   }
-  const plUsage = p => plData.doors.filter(d => d.from === p || d.to === p).length;
-  function plRenderList() {
-    const names = Object.keys(plData.parent).sort();
-    $('plList').innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
-    $('plPlaces').innerHTML = '<thead><tr><th>Place</th><th>Parent</th><th class="n">Doors</th></tr></thead><tbody>' +
-      names.map(n => `<tr><td>${esc(n)}</td><td><select data-pl="${esc(n)}" aria-label="Parent of ${esc(n)}"><option value="">(top level)</option>` +
-        names.filter(x => x !== n).map(x => `<option value="${esc(x)}"${plData.parent[n] === x ? ' selected' : ''}>${esc(x)}</option>`).join('') +
-        `</select></td><td class="n">${plUsage(n)}</td></tr>`).join('') + '</tbody>';
-    for (const sel of $('plPlaces').querySelectorAll('select')) sel.addEventListener('change', () => { plParent[sel.dataset.pl] = sel.value; plData.parent[sel.dataset.pl] = sel.value; });
-    const c = {}; for (const d of plData.doors.filter(d => d.inUse)) c[d.source] = (c[d.source] || 0) + 1;
-    const sp = plData.doors.filter(d => !d.inUse).length;
-    $('plSummary').innerHTML = `${plData.doors.length - sp} doors in use: ` + Object.entries(c).map(([k, v]) => `<span class="tag${k === 'Default' ? '' : ' ok'}">${esc(k)} ${v}</span>`).join(' ') +
-      (sp ? ` · ${sp} spare door outputs parked on <b>${esc(plData.names.spare)}</b>` : '');
+  // nested rows; in "manage" mode the selected place's descendants are shaded, like Qumulex
+  function treeRows(mode, sel, find, collapsed) {
+    const kids = id => PM.places.filter(p => p.parent === id).sort((a, b) => (a.type === 'area') - (b.type === 'area') || a.name.localeCompare(b.name));
+    const f = find.trim().toLowerCase();
+    const hit = new Set();
+    if (f) for (const p of PM.places) if (p.name.toLowerCase().includes(f)) { let q = p; while (q) { hit.add(q.id); q = P(q.parent); } }
+    const under = sel && mode === 'manage' ? AX.pl.subtree(PM, sel) : new Set();
+    const out = [];
+    const walk = (id, depth) => {
+      for (const p of kids(id)) {
+        if (f && !hit.has(p.id)) continue;
+        const ch = kids(p.id).length, open = f || !collapsed.has(p.id);
+        const n = mode === 'manage' ? AX.pl.doorsUnder(PM, p.id).length : 0;
+        out.push(`<div class="qx-row${p.id === sel ? ' sel' : under.has(p.id) ? ' sub' : ''}" role="treeitem" tabindex="0" data-id="${p.id}"${ch ? ` aria-expanded="${!!open}"` : ''} style="padding-left:${10 + depth * 22}px">` +
+          `<span class="car" data-car="${p.id}">${ch ? (open ? '▼' : '▶') : ''}</span>${ICON[p.type] || ICON.area}<span class="nm">${esc(p.name)}</span>` +
+          (mode === 'manage' ? `<span class="ct">${n} door${n === 1 ? '' : 's'}</span>` : '') + '</div>');
+        if (ch && open) walk(p.id, depth + 1);
+      }
+    };
+    walk(null, 0);
+    return out.join('') || '<div class="qx-row" style="cursor:default;color:#a9adb4">No places match</div>';
   }
-  const plRow = d => `<tr><td>${esc(d.panel)}</td><td class="n">${esc(d.number)}</td><td>${esc(d.name)}${d.label && d.label !== d.name ? `<br><span class="mute">${esc(d.label)}</span>` : ''}</td>` +
-    `<td>${esc(d.groups || '')}</td><td><input type="text" list="plList" data-d="${esc(d.id)}" data-k="from" value="${esc(d.from)}" aria-label="From place"></td>` +
-    `<td><input type="text" list="plList" data-d="${esc(d.id)}" data-k="to" value="${esc(d.to)}" aria-label="To place"></td><td><span class="tag">${esc(d.source)}</span></td></tr>`;
-  function plRender() {
-    if (!tables || !tables.tblDoor) return;
-    plCompute();
-    const head = '<thead><tr><th>Panel</th><th class="n">#</th><th>Door</th><th>Used by</th><th>From</th><th>To</th><th>Source</th></tr></thead><tbody>';
-    $('plTbl').innerHTML = head + plData.doors.filter(d => d.inUse).map(plRow).join('') + '</tbody>';
-    const spare = plData.doors.filter(d => !d.inUse);
-    $('plSpareBox').classList.toggle('hide', !spare.length);
-    $('plSpareTbl').innerHTML = head + spare.map(plRow).join('') + '</tbody>';
-    for (const inp of document.querySelectorAll('#plTbl input, #plSpareTbl input')) inp.addEventListener('change', () => {
-      const d = plData.doors.find(x => String(x.id) === inp.dataset.d);
-      d[inp.dataset.k] = inp.value.trim(); d.source = 'Edited';
-      plOver[d.id] = { from: d.from, to: d.to, source: 'Edited' };
-      const tag = inp.closest('tr').querySelector('.tag'); if (tag) tag.textContent = 'Edited';
-      plCompute(); plRenderList();
+  function plDrawTree() {
+    $('qxTree').innerHTML = treeRows('manage', plSel, $('qxFind').value, plCollapsed);
+  }
+  function plDrawDetail() {
+    const p = P(plSel); if (!p) { $('qxDetail').innerHTML = ''; return; }
+    const st = AX.pl.subtree(PM, p.id), opens = AX.pl.doorsUnder(PM, p.id);
+    const parents = PM.places.filter(x => !st.has(x.id)).sort((a, b) => AX.pl.path(PM, a.id).localeCompare(AX.pl.path(PM, b.id)));
+    const direct = PM.doors.filter(d => d.to === p.id).length;
+    $('qxDetail').innerHTML = `<h4>${ICON[p.type]} ${esc(p.name)}</h4>
+      <label>Name<input type="text" id="qxName" value="${esc(p.name)}"></label>
+      <label>Type<select id="qxType">${['customer', 'site', 'area'].map(t => `<option value="${t}"${p.type === t ? ' selected' : ''}>${t === 'customer' ? 'Customer' : t === 'site' ? 'Site' : 'Area'}</option>`).join('')}</select></label>
+      <label>Inside of<select id="qxParent"><option value="">(top level)</option>${parents.map(x => `<option value="${x.id}"${p.parent === x.id ? ' selected' : ''}>${esc(AX.pl.path(PM, x.id))}</option>`).join('')}</select></label>
+      <div class="btns" style="margin:4px 0 12px"><button class="qx-btn sec" id="qxAddChild">Add place inside</button><button class="qx-btn sec" id="qxDelete">Delete place</button></div>
+      <div>A permission on <b>${esc(p.name)}</b> opens <b>${opens.length}</b> door${opens.length === 1 ? '' : 's'}${direct !== opens.length ? ` (${direct} go To it directly)` : ''}:</div>
+      <ul>${opens.map(d => `<li>${esc(d.name)} <span style="color:#a9adb4">· ${esc(d.panel)}</span></li>`).join('') || '<li style="color:#a9adb4">none</li>'}</ul>`;
+    $('qxName').addEventListener('change', e => { const v = e.target.value.trim(); if (v) { p.name = v; plDraw(); } });
+    $('qxType').addEventListener('change', e => { p.type = e.target.value; plDraw(); });
+    $('qxParent').addEventListener('change', e => { p.parent = e.target.value || null; plDraw(); });
+    $('qxAddChild').addEventListener('click', () => { const c = plAdd('New place', p.id); plSel = c.id; plDraw(); setTimeout(() => { $('qxName').focus(); $('qxName').select(); }, 0); });
+    $('qxDelete').addEventListener('click', () => {
+      // doors and child places move up to the parent, so nothing is left pointing at a deleted place
+      const up = p.parent || (PM.places.find(x => x.id !== p.id && !x.parent) || {}).id;
+      if (!up) { $('plApplyMsg').textContent = 'The last top-level place cannot be deleted.'; return; }
+      for (const d of PM.doors) { if (d.from === p.id) d.from = up; if (d.to === p.id) d.to = up; }
+      for (const c of PM.places) if (c.parent === p.id) c.parent = p.parent;
+      PM.places = PM.places.filter(x => x.id !== p.id); plSel = up; plDraw();
     });
-    plRenderList();
   }
-  for (const id of ['plOutside', 'plInside', 'plSpare', 'plWords']) $(id).addEventListener('change', plRender);
+  const plAdd = (name, parent) => { const c = { id: 'p' + (++PM.seq), name, type: 'area', parent: parent || null, source: 'Added' }; PM.places.push(c); return c; };
+  const pickBtn = (d, k) => { const p = P(d[k]) || {}; return `<button class="qx-pick" data-d="${esc(d.id)}" data-k="${k}" aria-label="${k === 'from' ? 'Goes From' : 'To'}: ${esc(p.name || 'none')}" title="${esc(p.id ? AX.pl.path(PM, p.id) : '')}">${ICON[p.type] || ICON.area}<span class="nm">${esc(p.name || 'Choose a place')}</span><span class="chev">⌄</span></button>`; };
+  const doorRow = d => `<tr><td>${esc(d.name)}${d.label && d.label !== d.name ? `<br><span class="mute">${esc(d.label)}</span>` : ''}</td><td>${esc(d.panel)} <span class="mute">#${esc(d.number)}</span></td>` +
+    `<td>${esc(d.groups || '')}</td><td>${pickBtn(d, 'from')}</td><td>${pickBtn(d, 'to')}</td><td><span class="tag">${esc(d.source)}</span></td></tr>`;
+  function plDrawDoors() {
+    const head = '<thead><tr><th>Door</th><th>Panel</th><th>Used by</th><th>Goes From</th><th>To</th><th>Source</th></tr></thead><tbody>';
+    const used = PM.doors.filter(d => d.inUse), spare = PM.doors.filter(d => !d.inUse);
+    $('plTbl').innerHTML = head + used.map(doorRow).join('') + '</tbody>';
+    $('plSpareBox').classList.toggle('hide', !spare.length);
+    $('plSpareTbl').innerHTML = head + spare.map(doorRow).join('') + '</tbody>';
+    const c = {}; for (const d of used) c[d.source] = (c[d.source] || 0) + 1;
+    $('plSummary').innerHTML = `${used.length} doors in use: ` + Object.entries(c).map(([k, v]) => `<span class="tag">${esc(k)} ${v}</span>`).join(' ') + (spare.length ? ` · ${spare.length} spare door outputs` : '');
+  }
+  function plDrawCheck() {
+    const G = AX.placeGrants(PM), bad = G.filter(g => !g.exact);
+    $('plCheckSum').innerHTML = bad.length
+      ? `<span class="warn-t"><b>${bad.length} of ${G.length}</b> group permissions would open doors they can't open in AxTrax.</span> Use <b>Split places by access</b>, or move those doors to their own places.`
+      : `<span class="ok-t"><b>All ${G.length}</b> group permissions match AxTrax exactly.</span>`;
+    $('plCheck').innerHTML = '<thead><tr><th>AxTrax group</th><th>Schedule</th><th>Qumulex group</th><th>Grant on places</th><th>Result</th></tr></thead><tbody>' +
+      G.map(r => `<tr><td>${esc(r.group.name)}</td><td>${esc(r.group.schedule)}</td><td>${esc(groupMap[r.group.groupId] || '')}</td>` +
+        `<td>${r.places.map(id => `<span title="${esc(AX.pl.path(PM, id))}">${esc(P(id).name)}</span>`).join('<br>')}</td>` +
+        `<td>${r.exact ? `<span class="tag ok">Exact: ${r.group.doors.size} doors</span>` :
+          `<span class="tag warn">Opens ${r.extra.length} extra door${r.extra.length === 1 ? '' : 's'}</span><br><span class="mute">${esc(r.extra.slice(0, 6).map(d => d.name).join(', '))}${r.extra.length > 6 ? '…' : ''}</span>`}</td></tr>`).join('') + '</tbody>';
+  }
+  function plDraw() { if (!PM) return; plDrawTree(); plDrawDetail(); plDrawDoors(); plDrawCheck(); }
+
+  // tree interaction (manage)
+  $('qxTree').addEventListener('click', e => {
+    const car = e.target.closest('[data-car]'), row = e.target.closest('.qx-row[data-id]');
+    if (car && car.textContent) { const id = car.dataset.car; plCollapsed.has(id) ? plCollapsed.delete(id) : plCollapsed.add(id); plDrawTree(); return; }
+    if (row) { plSel = row.dataset.id; plDrawTree(); plDrawDetail(); }
+  });
+  $('qxTree').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.id) { e.preventDefault(); plSel = e.target.dataset.id; plDrawTree(); plDrawDetail(); } });
+  $('qxFind').addEventListener('input', plDrawTree);
+  $('qxExpand').addEventListener('click', () => { plCollapsed = new Set(); plDrawTree(); });
+  $('qxCollapse').addEventListener('click', () => { plCollapsed = new Set(PM.places.filter(p => PM.places.some(c => c.parent === p.id)).map(p => p.id)); plDrawTree(); });
+  $('qxCreate').addEventListener('click', () => { const c = plAdd('New place', plSel); plSel = c.id; plDraw(); setTimeout(() => { $('qxName').focus(); $('qxName').select(); }, 0); });
+  $('qxSplit').addEventListener('click', () => { const n = AX.splitByAccess(PM); plDraw(); $('plApplyMsg').textContent = n ? `Added ${n} place${n === 1 ? '' : 's'} so each group can be given exactly its doors. Rename them to something the customer recognizes.` : 'Nothing to split: every place already holds doors used by the same groups.'; });
   $('plWords').value = AX.DEFAULT_ROOM_WORDS.join(', ');
-  $('plReset').addEventListener('click', () => { plOver = {}; plParent = {}; plRender(); $('plApplyMsg').textContent = ''; });
-  $('dlPlaces').addEventListener('click', () => save(srcName + '-Places.csv', AX.toCSV(['Place', 'Parent', 'Doors'],
-    Object.keys(plData.parent).sort().map(p => ({ Place: p, Parent: plData.parent[p], Doors: plUsage(p) })))));
-  $('dlDoorPlaces').addEventListener('click', () => save(srcName + '-DoorPlaces.csv', AX.toCSV(['Panel', 'DoorNumber', 'Door', 'Readers', 'UsedBy', 'From', 'To', 'Source'],
-    plData.doors.map(d => ({ Panel: d.panel, DoorNumber: d.number, Door: d.name, Readers: d.readers, UsedBy: d.groups, From: d.from, To: d.to, Source: d.source })))));
+  $('plRebuild').addEventListener('click', () => { plInit(); $('plApplyMsg').textContent = ''; });
+
+  // Goes From / To picker, the Qumulex dropdown with a tree
+  function popDraw() {
+    const d = PM.doors.find(x => String(x.id) === popFor.d);
+    $('qxPopTree').innerHTML = treeRows('pick', d[popFor.k], $('qxPopFind').value, popCollapsed);
+    const base = P(d[popFor.k]);
+    $('qxPopFoot').innerHTML = `<button class="qx-link qx-add" id="qxPopAdd">+ Add place${base ? ' inside ' + esc(base.name) : ''}</button>`;
+    $('qxPopAdd').addEventListener('click', () => {
+      $('qxPopFoot').innerHTML = '<div class="qx-addrow" style="border:0;padding:0"><input type="text" id="qxPopNew" placeholder="New place name" aria-label="New place name"><button class="qx-btn" id="qxPopNewOk">Add</button></div>';
+      const k = popFor.k;
+      const go = () => { const v = $('qxPopNew').value.trim(); if (!v) return; const c = plAdd(v, base ? base.id : null); d[k] = c.id; d.source = 'Edited'; popClose(); plDraw(); };
+      $('qxPopNewOk').addEventListener('click', go); $('qxPopNew').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); $('qxPopNew').focus();
+    });
+  }
+  function popOpen(btn) {
+    popFor = { d: btn.dataset.d, k: btn.dataset.k }; popCollapsed = new Set(); $('qxPopFind').value = '';
+    const r = btn.getBoundingClientRect(), pop = $('qxPop');
+    pop.classList.remove('hide');
+    pop.style.left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - pop.offsetWidth - 8)) + 'px';
+    pop.style.top = (window.scrollY + r.bottom + 4) + 'px';
+    popDraw(); $('qxPopFind').focus();
+  }
+  const popClose = () => { $('qxPop').classList.add('hide'); popFor = null; };
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('.qx-pick');
+    if (btn) { e.stopPropagation(); popFor && popFor.d === btn.dataset.d && popFor.k === btn.dataset.k ? popClose() : popOpen(btn); return; }
+    if (popFor && !e.target.closest('#qxPop')) popClose();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && popFor) popClose(); });
+  $('qxPop').addEventListener('click', e => e.stopPropagation());     // clicks inside the dropdown never count as outside clicks
+  $('qxPopTree').addEventListener('click', e => {
+    const car = e.target.closest('[data-car]'), row = e.target.closest('.qx-row[data-id]');
+    if (car && car.textContent) { const id = car.dataset.car; popCollapsed.has(id) ? popCollapsed.delete(id) : popCollapsed.add(id); popDraw(); return; }
+    if (row) { const d = PM.doors.find(x => String(x.id) === popFor.d); d[popFor.k] = row.dataset.id; d.source = 'Edited'; popClose(); plDraw(); }
+  });
+  $('qxPopTree').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.id) e.target.click(); });
+  $('qxPopFind').addEventListener('input', popDraw);
+  $('qxPopExpand').addEventListener('click', () => { popCollapsed = new Set(); popDraw(); });
+  $('qxPopCollapse').addEventListener('click', () => { popCollapsed = new Set(PM.places.filter(p => PM.places.some(c => c.parent === p.id)).map(p => p.id)); popDraw(); });
+
+  // downloads
+  const typeName = t => t === 'customer' ? 'Customer' : t === 'site' ? 'Site' : 'Area';
+  $('dlPlaces').addEventListener('click', () => save(srcName + '-Places.csv', AX.toCSV(['Path', 'Place', 'Type', 'Parent', 'DoorsGoingTo', 'DoorsAPermissionOpens'],
+    PM.places.map(p => ({ Path: AX.pl.path(PM, p.id), Place: p.name, Type: typeName(p.type), Parent: p.parent ? P(p.parent).name : '',
+      DoorsGoingTo: PM.doors.filter(d => d.to === p.id).length, DoorsAPermissionOpens: AX.pl.doorsUnder(PM, p.id).length })).sort((a, b) => a.Path.localeCompare(b.Path)))));
+  $('dlDoorPlaces').addEventListener('click', () => save(srcName + '-DoorPlaces.csv', AX.toCSV(['Panel', 'DoorNumber', 'Door', 'Readers', 'UsedBy', 'GoesFrom', 'To', 'Source'],
+    PM.doors.map(d => ({ Panel: d.panel, DoorNumber: d.number, Door: d.name, Readers: d.readers, UsedBy: d.groups, GoesFrom: AX.pl.path(PM, d.from), To: AX.pl.path(PM, d.to), Source: d.source })))));
+  $('dlPlacePerms').addEventListener('click', () => {
+    const rows = [];
+    for (const r of AX.placeGrants(PM)) for (const id of r.places) rows.push({ AxTraxGroup: r.group.name, Schedule: r.group.schedule, QumulexGroupID: groupMap[r.group.groupId] || '',
+      Place: AX.pl.path(PM, id), Exact: r.exact ? 'Yes' : 'No', ExtraDoors: r.extra.map(d => d.name).join('; '), MissingDoors: r.missing.map(d => d.name).join('; ') });
+    save(srcName + '-PermissionsByPlace.csv', AX.toCSV(['AxTraxGroup', 'Schedule', 'QumulexGroupID', 'Place', 'Exact', 'ExtraDoors', 'MissingDoors'], rows));
+  });
+
+  // Claude round trip
   $('plCopy').addEventListener('click', async () => {
-    const used = plData.doors.filter(d => d.inUse), spare = plData.doors.filter(d => !d.inUse);
     const csvq = v => /[",]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+    const lines = [];
+    const tree = (id, ind) => { for (const p of PM.places.filter(x => x.parent === id)) { lines.push(`${ind}- ${p.name} [${typeName(p.type)}]`); tree(p.id, ind + '  '); } };
+    tree(null, '');
+    const used = PM.doors.filter(d => d.inUse), spare = PM.doors.filter(d => !d.inUse);
+    const G = AX.placeGrants(PM);
     const txt = [
-      'I am converting an AxTrax access control site to Qumulex. Every Qumulex door needs a From place and a To place, and places form a hierarchy (a place can have a parent place).',
-      'AxTrax has no places, so please help me design them. Notes:',
-      '- The prefix before "_" in an AxTrax door name is usually the PANEL the door is wired to, not the building it is in.',
-      '- Names like "1\\Panel AC-825IP\\Door 1" are AxTrax defaults that were never renamed.',
-      `- My current proposal is below. "${plData.names.outside}" is outside the building(s) and "${plData.names.inside}" is a placeholder until real buildings or areas are known.`,
-      '- Ask me about any door you cannot place with confidence instead of guessing.',
+      'I am converting an AxTrax access control site to Qumulex and need help designing the Qumulex Places.',
+      'How Qumulex places work:',
+      '- Places form a tree: a Customer at the top, a Site under it for each location, and Areas (nested as needed) under each Site.',
+      '- Every door has a "Goes From" place and a "To" place.',
+      '- A permission on a place opens every door whose To place is that place or any place nested under it. Granting a Site opens every door going To anything in that site.',
+      '- A person can have several groups, and each group can have several permissions (a place plus a schedule).',
+      'So the tree must let each AxTrax group below be given EXACTLY its doors: no extra doors, none missing.',
+      'Notes about AxTrax names: the prefix before "_" (e.g. "MS_") is usually the PANEL the door is wired to, not the building; names like "1\\Panel AC-825IP\\Door 1" are defaults that were never renamed.',
+      'Ask me about any door you cannot place with confidence, and suggest names the customer will recognize.',
       '',
-      'Doors in use (Panel, DoorNumber, Door, Readers, UsedBy, current From, current To):',
-      'Panel,DoorNumber,Door,Readers,UsedBy,From,To',
-      ...used.map(d => [d.panel, d.number, d.name, d.readers, d.groups, d.from, d.to].map(csvq).join(',')),
-      '',
-      `Spare door outputs, used by no group except an all-doors group (currently parked on "${plData.names.spare}"): ` + (spare.map(d => `${d.panel} #${d.number}`).join('; ') || 'none'),
-      '',
-      'When we have agreed, give me the final answer as two CSV blocks exactly like this, so I can paste them back into my converter:',
-      'Place,Parent',
-      `${plData.names.outside},`,
-      '(one line per place; leave Parent empty for a top-level place)',
-      '',
-      'Panel,DoorNumber,Door,From,To',
-      '(one line per door in use, keeping Panel, DoorNumber and Door exactly as I gave them)',
+      'Current proposal (tree):', ...lines, '',
+      'Doors in use:', 'Panel,DoorNumber,Door,Readers,UsedBy,From,To',
+      ...used.map(d => [d.panel, d.number, d.name, d.readers, d.groups, P(d.from).name, P(d.to).name].map(csvq).join(',')), '',
+      'AxTrax groups (group, schedule, doors), each must map exactly:',
+      ...G.map(r => `- ${r.group.name} [${r.group.schedule}]: ${m_doors(r.group)}`), '',
+      `Spare door outputs (used by no group except an all-doors group), currently on "${spare.length ? P(spare[0].to).name : ''}": ` + (spare.map(d => `${d.panel} #${d.number}`).join('; ') || 'none'), '',
+      'When we agree, give me the final answer as two CSV blocks exactly like this, using unique place names:',
+      'Place,Type,Parent', '(one line per place; Type is Customer, Site or Area; leave Parent empty for the top place)', '',
+      'Panel,DoorNumber,Door,From,To', '(one line per door in use, keeping Panel, DoorNumber and Door exactly as I gave them)'
     ].join('\n');
+    function m_doors(g) { return used.filter(d => g.doors.has(d.id)).map(d => d.name).join(', ') + (spare.some(d => g.doors.has(d.id)) ? ' (+ spare outputs)' : ''); }
     const box = $('plCopyOut'); box.value = txt;
     try { await navigator.clipboard.writeText(txt); $('plApplyMsg').textContent = 'Copied. Paste it into Claude.'; box.classList.add('hide'); }
     catch (e) { box.classList.remove('hide'); box.focus(); box.select(); $('plApplyMsg').textContent = 'Copy was blocked by the browser. Select the text in the box and copy it.'; }
   });
   $('plApply').addEventListener('click', () => {
     const r = AX.parsePlacesReply($('plReply').value);
-    if (!r.doors.length && !r.places.length) { $('plApplyMsg').textContent = 'No "Panel,DoorNumber,Door,From,To" or "Place,Parent" lines found in that text.'; return; }
-    let hit = 0; const miss = [];
+    if (!r.doors.length && !r.places.length) { $('plApplyMsg').textContent = 'No "Place,Type,Parent" or "Panel,DoorNumber,Door,From,To" lines found in that text.'; return; }
     const norm = v => String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const byName = n => PM.places.find(p => norm(p.name) === norm(n));
+    const listed = new Set();
+    for (const x of r.places) { let p = byName(x.place); if (!p) p = plAdd(x.place.trim(), null); const t = norm(x.type); if (['customer', 'site', 'area'].includes(t)) p.type = t; listed.add(p.id); }
+    for (const x of r.places) { const p = byName(x.place), par = x.parent ? byName(x.parent) : null;
+      if (par && par.id !== p.id && !AX.pl.isUnder(PM, par.id, p.id)) p.parent = par.id; else if (!x.parent) p.parent = null; }
+    let hit = 0; const miss = [];
+    const site = PM.places.find(p => p.type === 'site') || PM.places[0];
     for (const x of r.doors) {
-      const d = plData.doors.find(d => norm(d.panel) === norm(x.panel) && String(d.number) === String(x.doornumber).trim()) ||
-        plData.doors.filter(d => norm(d.name) === norm(x.door)).at(0);
+      const d = PM.doors.find(d => norm(d.panel) === norm(x.panel) && String(d.number) === String(x.doornumber).trim()) || PM.doors.find(d => norm(d.name) === norm(x.door));
       if (!d) { miss.push(`${x.panel} #${x.doornumber} ${x.door}`); continue; }
-      plOver[d.id] = { from: x.from, to: x.to, source: 'Claude' }; hit++;
+      for (const k of ['from', 'to']) if (x[k]) { let p = byName(x[k]); if (!p) p = plAdd(x[k].trim(), site.id); d[k] = p.id; }
+      d.source = 'Claude'; hit++;
     }
-    for (const p of r.places) plParent[p.place] = p.parent || '';
-    plRender();
-    $('plApplyMsg').textContent = `Applied ${hit} door${hit === 1 ? '' : 's'} and ${r.places.length} place${r.places.length === 1 ? '' : 's'}.` + (miss.length ? ` Not matched: ${miss.join('; ')}.` : '');
+    // with a full place list from Claude, drop proposal places it left out that nothing uses any more
+    if (r.places.length) {
+      let changed = true;
+      while (changed) { changed = false;
+        for (const p of [...PM.places]) if (!listed.has(p.id) && !PM.doors.some(d => d.from === p.id || d.to === p.id) && !PM.places.some(c => c.parent === p.id)) { PM.places = PM.places.filter(x => x !== p); changed = true; } }
+    }
+    if (!P(plSel)) plSel = (PM.places.find(p => p.type === 'site') || PM.places[0]).id;
+    plDraw();
+    const leftover = r.places.length ? PM.doors.filter(d => d.inUse && (!listed.has(d.to) || !listed.has(d.from))).length : 0;
+    $('plApplyMsg').textContent = `Applied ${hit} door${hit === 1 ? '' : 's'} and ${r.places.length} place${r.places.length === 1 ? '' : 's'}.` +
+      (miss.length ? ` Not matched: ${miss.join('; ')}.` : '') +
+      (leftover ? ` ${leftover} door${leftover === 1 ? ' still uses' : 's still use'} places that aren't in Claude's list. Ask Claude for every door, or move them here.` : '');
   });
 
   $('drop').addEventListener('click', () => $('file').click());

@@ -15,25 +15,38 @@ Moves an AxTraxNG or AxTraxPro site to Qumulex. It produces a people import file
    - Review list (inactive cards, people with no card, expired users, duplicate names)
    - Permissions sheet (group, door, schedule windows)
    - Panels and doors (IP, port, firmware, door names)
-   - Places and door From/To (see below)
+   - Places tree, door From/To, and permissions by place (see below)
 
 Everything runs in the browser tab. No customer data is uploaded anywhere.
 
-## Places (From and To for each door)
+## Places
 
-Every Qumulex door needs a From place and a To place. AxTrax has no places, so the page proposes them, using the best source available for each door:
+In Qumulex a permission is granted on a **place**, and it opens every door whose **To** place is that place or anything nested under it. So the place tree decides what each permission can open. The page builds the tree the way Qumulex shows it (Customer → Site → Areas) and checks it against AxTrax.
 
-1. **AxTrax access areas** (anti-passback), when the site has set them up. A reader that enters area A means the door leads into A, and the area hierarchy becomes the place hierarchy.
-2. **Room words** in the door or reader name (for example Mech, Server, Office, Weight Room): Inside → that room. The word list can be edited on the page.
+**Proposal.** One Qumulex site is made per AxTrax site. For each door, the page uses the best source available:
+1. **AxTrax access areas** (anti-passback): the area hierarchy becomes nested areas, and an entry reader means the door leads into that area.
+2. **Room words** in the door or reader name (Mech, Server, Office, Weight Room…): Inside → that room.
 3. **Default:** Outside → Inside.
 
-Doors used by no access group (other than an all-doors group such as Master) are parked on a "Not in use" place.
+Doors used by no group (other than an all-doors group such as Master) go to "Not in use".
 
-Edit any door's From and To on the page, and set each place's parent. Then download `Places.csv` and `DoorPlaces.csv`.
+**Permission check.** Each AxTrax access group, and each schedule it uses, is translated into the fewest Qumulex places to grant. The page flags any group whose permission would open doors it couldn't open in AxTrax. A person with several groups gets several permissions, and since each one is exact, their combined access is exact too.
 
-To work through the hard cases with Claude, use **Copy for Claude**. It copies only door, panel, reader and group names, with no people or card data, as a ready-made request. Paste it into Claude and talk it through, then paste Claude's final answer back and click **Apply answer**.
+**When a new place is needed.** Doors that go To the same place can't be told apart by a permission (a place plus a schedule), and a person gets the combined access of all their permissions. So a new place is only needed when one group must be treated differently on doors that share a To place, or on a door whose place is nested under a place the group holds on another schedule. In every other case, separate permissions on the existing places are enough, and that's what the check uses.
 
-Note that the prefix in AxTrax door names (e.g. `MS_`) is usually the panel, not the building, so the page doesn't treat it as a place.
+**Split places by access.** This adds child places so that every group can be given exactly its doors. Doors only the common groups use stay where they are. Places for larger group sets nest inside smaller ones, so each group needs as few grants as possible. If a place holds doors of its own while a place nested inside it needs different access, its own doors move into an "Other … doors" child, so a grant can skip the nested place. Rename the new places to something the customer recognizes.
+
+**Editing** works like Qumulex:
+- Search, Expand All / Collapse All, and Create Place.
+- Selecting a place shades everything under it and lists the doors a permission there would open.
+- Rename, change type, move, or delete a place. Deleting moves its doors and children up a level.
+- Each door has Goes From / To dropdowns with the place tree, search and "+ Add place".
+
+**Downloads:** `Places.csv` (path, type, parent, door counts), `DoorPlaces.csv` (From/To paths for every door) and `PermissionsByPlace.csv` (group, schedule, places to grant, exact or not).
+
+**Copy for Claude** copies the tree, the doors, and which groups use each door, with the Qumulex inheritance rule and no people or card data. Paste it into Claude, talk it through, then paste the final `Place,Type,Parent` and `Panel,DoorNumber,Door,From,To` lists back and click **Apply answer**. The permission check re-runs on the result.
+
+The prefix in AxTrax door names (e.g. `MS_`) is usually the panel, not the building, so the page doesn't treat it as a place.
 
 ## Reading a `.bak` directly
 
