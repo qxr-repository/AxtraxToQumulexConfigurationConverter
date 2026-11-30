@@ -1155,6 +1155,7 @@ AX.buildPlaceModel = function (t, opts = {}) {
   for (const r of Object.values(ruleDoors)) (tzPerGroup[r.groupId] = tzPerGroup[r.groupId] || new Set()).add(r.tz);
   const groups = Object.entries(ruleDoors).map(([k, r]) => ({ id: k, groupId: r.groupId, tz: r.tz, schedule: tzName[r.tz] || r.tz, groupName: gName[r.groupId] || r.groupId,
     name: tzPerGroup[r.groupId].size > 1 ? `${gName[r.groupId] || r.groupId} (${tzName[r.tz] || r.tz})` : (gName[r.groupId] || r.groupId), doors: r.doors,
+    people: T('tblEmployees').filter(e => e.IdAccessGroup === r.groupId).length,
     emptySchedule: !(tzHasWindows[r.tz]), qx: AX.qxSchedule(tzName[r.tz], tzPeriods[r.tz] || []) }))
     .sort((a, b) => (groupTotal[b.groupId] - groupTotal[a.groupId]) || a.groupName.localeCompare(b.groupName) || b.doors.size - a.doors.size || a.schedule.localeCompare(b.schedule));
   const allDoors = T('tblDoor').length, partial = groups.filter(g => g.doors.size < allDoors);
@@ -1228,7 +1229,7 @@ AX.splitName = function (m, it) {
   if (scheds.length === 1) return uniq(`${scheds[0]} doors`);
   return uniq(`${groups.join(' + ')} doors`);
 };
-AX.splitByAccess = function (m) {
+AX.splitBySignature = function (m) {
   let made = 0;
   const sig = d => m.groups.filter(g => g.doors.has(d.id)).map(g => g.name).sort();
   for (const p of [...m.places]) {
@@ -1264,7 +1265,11 @@ AX.splitByAccess = function (m) {
         const own = m.doors.filter(d => d.to === gid && d.inUse);
         const kids = m.places.filter(p => p.parent === gid);
         if (!own.length || !kids.length) continue;
-        const child = { id: 'p' + (++m.seq), name: `Other ${g.name} doors`, type: 'area', parent: gid, source: 'Split by access' };
+        const dupLabel = own.length === 1 && own[0].label && m.doors.some(x => x !== own[0] && (x.label || '').toLowerCase() === own[0].label.toLowerCase());
+        const nm = own.length === 1 && own[0].label ? (dupLabel ? `${own[0].label} (${own[0].panel})` : own[0].label) : `Other ${g.name} doors`;
+        const taken = n => m.places.some(p => p.name.toLowerCase() === n.toLowerCase());
+        let cn = nm, k = 2; while (taken(cn)) cn = `${nm} (${k++})`;
+        const child = { id: 'p' + (++m.seq), name: cn, type: 'area', parent: gid, source: 'Split by access' };
         m.places.push(child); made++; changed = true;
         for (const d of own) { d.to = child.id; d.source = 'Split by access'; }
       }
@@ -1272,6 +1277,69 @@ AX.splitByAccess = function (m) {
     }
     if (!changed) break;
   }
+  return made;
+};
+/* Split places so every AxTrax group (per schedule) can be given exactly its doors with as few
+   permissions as possible.
+   Step 1 (nesting): inside each place, every group's set of doors becomes a nested place, largest first, as
+   long as it sits inside or beside the places made so far (sets that overlap without nesting are skipped).
+   Each door goes to the smallest place that holds it. Groups whose sets were skipped get one permission per piece.
+   Step 2 (safety net): split whatever still isn't exact by who uses each door (splitBySignature). */
+AX.splitByAccess = function (m) {
+  let made = 0;
+  const shortGroup = n => String(n).replace(/\s*\(.*?\)\s*/g, ' ').trim() || String(n);
+  for (const p of [...m.places]) {
+    // units this place holds: its own doors, plus child places that are leaves holding doors (e.g. keyword rooms)
+    const direct = m.doors.filter(d => d.to === p.id && d.inUse);
+    const leaves = m.places.filter(c => c.parent === p.id && !m.places.some(x => x.parent === c.id))
+      .map(c => ({ place: c, doors: m.doors.filter(d => d.to === c.id && d.inUse) })).filter(u => u.doors.length);
+    const units = [...direct.map(d => ({ door: d, doors: [d] })), ...leaves];
+    if (units.length < 2) continue;
+    const all = units.flatMap(u => u.doors), ids = new Set(all.map(d => d.id));
+    const unitOf = new Map(); units.forEach((u, i) => u.doors.forEach(d => unitOf.set(d.id, i)));
+    const sets = new Map();
+    for (const g of m.groups) {
+      const part = all.filter(d => g.doors.has(d.id)).map(d => d.id);
+      if (!part.length || part.length === ids.size) continue;
+      // a nested place must hold whole units (never half of a room)
+      const us = new Set(part.map(x => unitOf.get(x)));
+      if ([...us].some(i => !units[i].doors.every(d => g.doors.has(d.id)))) continue;
+      const k = part.slice().sort().join(',');
+      if (!sets.has(k)) sets.set(k, { doors: new Set(part), groups: [], units: us });
+      sets.get(k).groups.push(g);
+    }
+    if (!sets.size) continue;
+    const people = x => x.groups.reduce((a, g) => a + (g.people || 0), 0);
+    const list = [...sets.values()].sort((a, b) => b.doors.size - a.doors.size || people(b) - people(a) || b.groups.length - a.groups.length);
+    const nodes = [];
+    const inside = (a, b) => [...a].every(x => b.has(x));
+    const crosses = (a, b) => [...a].some(x => b.has(x)) && !inside(a, b) && !inside(b, a);
+    for (const it of list) {
+      if (nodes.some(n => crosses(it.doors, n.doors))) continue;                 // overlaps without nesting: skip
+      if (it.units.size === 1) continue;                                          // already exactly one unit: nothing to add
+      const host = nodes.filter(n => inside(it.doors, n.doors)).sort((a, b) => a.doors.size - b.doors.size)[0];
+      if (host && host.doors.size === it.doors.size) continue;
+      // name: a schedule shared by groups that use several schedules -> "<schedule> doors"; otherwise the groups
+      const sch = [...new Set(it.groups.map(g => g.schedule))], multi = it.groups.some(g => g.name !== (g.groupName || g.name));
+      const gn = [...new Set(it.groups.map(g => shortGroup(g.groupName || g.name)))];
+      const name = multi && sch.length === 1 ? (gn.length === 1 ? `${gn[0]} - ${sch[0]} doors` : `${sch[0]} doors`) : `${gn.join(' + ')} access`;
+      const taken = n => m.places.some(q => q.name.toLowerCase() === n.toLowerCase());
+      let nm = name, k = 2; while (taken(nm)) nm = `${name} (${k++})`;
+      const place = { id: 'p' + (++m.seq), name: nm, type: 'area', parent: host ? host.place.id : p.id, source: 'Split by access' };
+      m.places.push(place); made++; nodes.push({ doors: it.doors, place });
+    }
+    const smallest = ds => nodes.filter(n => ds.every(d => n.doors.has(d.id))).sort((a, b) => a.doors.size - b.doors.size)[0];
+    for (const u of units) {
+      const n = smallest(u.doors); if (!n) continue;
+      if (u.door) { u.door.to = n.place.id; u.door.source = 'Split by access'; }
+      else u.place.parent = n.place.id;                                           // move the whole room under it
+    }
+  }
+  made += AX.splitBySignature(m);
+  // drop split places that hold no doors at all, directly or below (left behind by step 2)
+  let pruned = true;
+  while (pruned) { pruned = false;
+    for (const q of [...m.places]) if (q.source === 'Split by access' && !m.doors.some(d => d.to === q.id || d.from === q.id) && !m.places.some(c => c.parent === q.id)) { m.places = m.places.filter(x => x !== q); made--; pruned = true; } }
   return made;
 };
 // One CSV (or markdown-table) line -> cells
@@ -1552,9 +1620,12 @@ if (typeof module !== 'undefined') module.exports = AX;
   }
   function plDrawCheck() {
     const G = AX.placeGrants(PM), bad = G.filter(g => !g.exact);
-    $('plCheckSum').innerHTML = bad.length
-      ? `<span class="warn-t"><b>${bad.length} of ${G.length}</b> group permissions would open doors they can't open in AxTrax.</span> Use <b>Split places by access</b>, or move those doors to their own places.`
-      : `<span class="ok-t"><b>All ${G.length}</b> group permissions match AxTrax exactly.</span>`;
+    const nGroups = new Set(G.map(r => r.group.groupId)).size;
+    const groupsLine = `<b>${nGroups}</b> AxTrax group${nGroups === 1 ? '' : 's'} with doors become${nGroups === 1 ? 's' : ''} ${nGroups} Qumulex group${nGroups === 1 ? '' : 's'}` +
+      (G.length !== nGroups ? ` (${G.length} group + schedule combinations, because some groups use more than one schedule)` : '') + '. ';
+    $('plCheckSum').innerHTML = groupsLine + (bad.length
+      ? `<span class="warn-t"><b>${bad.length}</b> would open doors they can't open in AxTrax.</span> Use <b>Re-run split by access</b>, or move those doors to their own places.`
+      : `<span class="ok-t">Every one matches AxTrax exactly.</span>`);
     // one row per Qumulex permission: Group + Place + Schedule
     $('plCheck').innerHTML = '<thead><tr><th>AxTrax group</th><th>Qumulex group</th><th>Place</th><th>Schedule</th><th>Result</th></tr></thead><tbody>' +
       G.map(r => {
@@ -1567,7 +1638,9 @@ if (typeof module !== 'undefined') module.exports = AX;
       }).join('') + '</tbody>';
     const n = G.reduce((a, r) => a + r.places.length, 0), skip = G.filter(r => r.group.qx.kind === 'never').reduce((a, r) => a + r.places.length, 0);
     const mk = [...new Set(G.filter(r => r.group.qx.kind === 'create').map(r => r.group.schedule))];
-    $('plCheckSum').innerHTML += ` <span class="mute">${n - skip} permission${n - skip === 1 ? '' : 's'} to create${skip ? ` (plus ${skip} on schedules with no hours, which can be skipped)` : ''}.` +
+    const multi = G.filter(r => r.places.length > 1).length;
+    $('plCheckSum').innerHTML += ` <span class="mute">That takes <b>${n - skip}</b> Qumulex permission${n - skip === 1 ? '' : 's'} (each one Group + Place + Schedule)${skip ? `, plus ${skip} on schedules with no hours that can be skipped` : ''}.` +
+      (multi ? ` ${multi} group${multi === 1 ? ' needs' : 's need'} more than one place, because ${multi === 1 ? 'its' : 'their'} doors don't sit under a single place.` : '') +
       (mk.length ? ` Schedules to create in Qumulex first: ${esc(mk.join(', '))}.` : ' Every schedule used is a Qumulex built-in.') + '</span>';
   }
   function plDraw() { if (!PM) return;
