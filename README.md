@@ -15,8 +15,25 @@ Moves an AxTraxNG or AxTraxPro site to Qumulex. It produces a people import file
    - Review list (inactive cards, people with no card, expired users, duplicate names)
    - Permissions sheet (group, door, schedule windows)
    - Panels and doors (IP, port, firmware, door names)
+   - Places and door From/To (see below)
 
 Everything runs in the browser tab. No customer data is uploaded anywhere.
+
+## Places (From and To for each door)
+
+Every Qumulex door needs a From place and a To place. AxTrax has no places, so the page proposes them, using the best source available for each door:
+
+1. **AxTrax access areas** (anti-passback), when the site has set them up. A reader that enters area A means the door leads into A, and the area hierarchy becomes the place hierarchy.
+2. **Room words** in the door or reader name (for example Mech, Server, Office, Weight Room): Inside → that room. The word list can be edited on the page.
+3. **Default:** Outside → Inside.
+
+Doors used by no access group (other than an all-doors group such as Master) are parked on a "Not in use" place.
+
+Edit any door's From and To on the page, and set each place's parent. Then download `Places.csv` and `DoorPlaces.csv`.
+
+To work through the hard cases with Claude, use **Copy for Claude**. It copies only door, panel, reader and group names, with no people or card data, as a ready-made request. Paste it into Claude and talk it through, then paste Claude's final answer back and click **Apply answer**.
+
+Note that the prefix in AxTrax door names (e.g. `MS_`) is usually the panel, not the building, so the page doesn't treat it as a place.
 
 ## Reading a `.bak` directly
 

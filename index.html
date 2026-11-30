@@ -41,6 +41,12 @@ button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
 .tag.warn{color:var(--warn);border-color:currentColor}.tag.ok{color:var(--ok);border-color:currentColor}
 .scroll{overflow-x:auto}#err{color:var(--acc);font-weight:500}
 .hide{display:none}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:12px}
+.pgrid label,label.block{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+label.block{margin-bottom:10px}
+textarea{font:inherit;font-size:14px;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+#plTbl input,#plSpareTbl input{min-width:120px}
+select{font:inherit;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-height:40px}
 details summary{cursor:pointer;font-weight:500;min-height:32px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
 @media print{#drop,.btns,input[type=file]{display:none}.card{break-inside:avoid}body{background:#fff}}
@@ -115,6 +121,37 @@ details summary{cursor:pointer;font-weight:500;min-height:32px}
     <div class="card" data-inc="hardware">
       <h2>Panels and doors</h2>
       <div id="hw"></div>
+    </div>
+
+    <div class="card" data-inc="hardware" id="placesCard">
+      <h2>Places: From and To for each door</h2>
+      <p class="mute">Every Qumulex door needs a From place and a To place. AxTrax doesn't have places, so this is a starting proposal. Check it with the customer and edit any door below.</p>
+      <div class="pgrid">
+        <label>Outside place<input type="text" id="plOutside" value="Outside"></label>
+        <label>Inside place<input type="text" id="plInside" value="Inside"></label>
+        <label>Spare doors place<input type="text" id="plSpare" value="Not in use"></label>
+      </div>
+      <label class="block">Room words (a door whose name contains one opens from Inside into that room)
+        <input type="text" id="plWords"></label>
+      <p id="plSummary"></p>
+      <div class="scroll"><table class="stack" id="plTbl"></table></div>
+      <details id="plSpareBox"><summary>Spare door outputs</summary><div class="scroll"><table class="stack" id="plSpareTbl"></table></div></details>
+      <datalist id="plList"></datalist>
+      <h3>Place list</h3>
+      <div class="scroll"><table class="stack" id="plPlaces"></table></div>
+      <div class="btns">
+        <button id="dlPlaces">Places CSV</button>
+        <button id="dlDoorPlaces">Door From/To CSV</button>
+        <button id="plReset">Reset to proposal</button>
+      </div>
+      <h3>Work it through with Claude</h3>
+      <p class="mute">Copies the door list (door, panel, reader and group names only, no people) as a ready-made request. Paste it into Claude, talk it through, then paste Claude's answer below.</p>
+      <div class="btns"><button id="plCopy">Copy for Claude</button></div>
+      <textarea id="plCopyOut" class="hide" rows="6" readonly aria-label="Request for Claude"></textarea>
+      <label class="block" style="margin-top:12px">Claude's answer
+        <textarea id="plReply" rows="6" placeholder="Paste the reply with the Panel,DoorNumber,Door,From,To and Place,Parent lists"></textarea></label>
+      <div class="btns"><button class="primary" id="plApply">Apply answer</button></div>
+      <p id="plApplyMsg"></p>
     </div>
 
     <div class="card" data-inc="people schedules">
@@ -584,6 +621,102 @@ AX.build = function (t, opts) {
   return { importRows, review, stats: s, groups: groupList, schedules, holidays, panels, doors };
 };
 AX.IMPORT_HEADER = ['CardValue', 'FirstName', 'LastName', 'Suffix', 'Salutation', 'JobTitle', 'Department', 'EmployeeID', 'LicensePlate', 'GroupID'];
+
+/* ---------- Places: a proposed From/To place for every door ----------
+   AxTrax has no places. Sources, best first:
+   1. AxTrax access areas (anti-passback): a reader that enters area A means the door leads into A
+   2. A room keyword in the door/reader name: Inside -> that room
+   3. Default: Outside -> Inside
+   Doors no group uses (except an all-doors group such as Master) are parked on "Not in use". */
+AX.DEFAULT_ROOM_WORDS = ['mech', 'mechanical', 'electrical', 'elec', 'it', 'it room', 'idf', 'mdf', 'server', 'data', 'storage', 'closet',
+  'office', 'weight room', 'locker', 'janitor', 'custodial', 'utility', 'kitchen', 'lab', 'pharmacy', 'nurse', 'vault', 'records', 'supply'];
+// "AWC_WeightRoom.D" -> "Weight Room";  "4\Panel  AC-825IP\Door 2" -> "" (no usable name)
+AX.cleanName = function (name) {
+  let s = String(name || '').trim();
+  if (/\\(Door|Reader) \d+$/i.test(s) || /^(Door|Reader) \d+$/i.test(s)) return '';
+  s = s.replace(/\.(d|r|door|reader)$/i, '').replace(/^[A-Za-z0-9]{1,6}_/, '');
+  s = s.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2');
+  return s.replace(/\s+/g, ' ').trim();
+};
+AX.proposePlaces = function (t, opts = {}) {
+  const T = n => t[n] || [];
+  const outside = (opts.outside || 'Outside').trim(), inside = (opts.inside || 'Inside').trim(), spare = (opts.notInUse || 'Not in use').trim();
+  const words = (opts.roomWords || AX.DEFAULT_ROOM_WORDS).map(w => w.trim().toLowerCase()).filter(Boolean);
+  const panels = Object.fromEntries(T('tblPanel').map(p => [p.IdPanel, p.tDescPanel]));
+  const groupsById = Object.fromEntries(T('tblAccessGroup').map(g => [g.IdAccessGroup, g.tDescAccessGroup]));
+  const readersByDoor = {};
+  for (const r of T('tblReader')) (readersByDoor[r.IdDoor] = readersByDoor[r.IdDoor] || []).push(r);
+  const doorOfReader = Object.fromEntries(T('tblReader').map(r => [r.IdReader, r.IdDoor]));
+  // which groups use which doors
+  const doorsOfGroup = {}, groupsOfDoor = {};
+  for (const a of T('tblAccessTimeReader')) {
+    const d = doorOfReader[a.IdReader]; if (d == null) continue;
+    (doorsOfGroup[a.IdAccessGroup] = doorsOfGroup[a.IdAccessGroup] || new Set()).add(d);
+    (groupsOfDoor[d] = groupsOfDoor[d] || new Set()).add(a.IdAccessGroup);
+  }
+  const allDoors = T('tblDoor').length;
+  const partial = Object.keys(doorsOfGroup).filter(g => doorsOfGroup[g].size < allDoors);
+  const inUse = d => partial.length ? partial.some(g => doorsOfGroup[g].has(d)) : !!groupsOfDoor[d];
+  // access areas (skip the root, e.g. "Global")
+  const areas = Object.fromEntries(T('tblAccessArea').map(a => [a.IdAccessArea, { name: (a.tDescAccessArea || '').trim(), parent: a.IdParent, root: !a.IdParent || a.IdParent === '0' }]));
+  const areaName = id => { const a = areas[id]; return !a || a.root ? outside : a.name; };
+  const areaOfReader = {};
+  for (const ar of T('tblAreaReaders')) if (areas[ar.IdAccessArea] && !areas[ar.IdAccessArea].root) areaOfReader[ar.IdReader] = { area: ar.IdAccessArea, exit: ar.bExit === 'True' };
+  const wordRx = words.map(w => new RegExp('(^|[^a-z])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z]|$)', 'i'));
+
+  const doors = T('tblDoor').map(d => {
+    const rs = readersByDoor[d.IdDoor] || [];
+    const label = AX.cleanName(d.tDescDoor) || rs.map(r => AX.cleanName(r.tDescReader)).find(Boolean) || '';
+    const used = inUse(d.IdDoor);
+    let from = outside, to = inside, source = 'Default', note = '';
+    const entry = rs.map(r => areaOfReader[r.IdReader]).find(x => x && !x.exit), exit = rs.map(r => areaOfReader[r.IdReader]).find(x => x && x.exit);
+    if (!used) { from = outside; to = spare; source = 'Spare'; }
+    else if (entry) { to = areas[entry.area].name; from = exit ? areas[exit.area].name === to ? areaName(areas[entry.area].parent) : areas[exit.area].name : areaName(areas[entry.area].parent); source = 'Access area'; }
+    else if (exit) { from = areas[exit.area].name; to = areaName(areas[exit.area].parent); source = 'Access area'; }
+    else {
+      const hay = [d.tDescDoor, ...rs.map(r => r.tDescReader)].map(AX.cleanName).join(' | ').toLowerCase();
+      const hit = words.find((w, i) => wordRx[i].test(hay));
+      if (hit && label) { from = inside; to = label; source = 'Room keyword'; note = hit; }
+    }
+    return { id: d.IdDoor, panelId: d.IdPanel, panel: panels[d.IdPanel] || d.IdPanel, number: d.wDoorNumber, name: d.tDescDoor, label,
+      readers: rs.map(r => r.tDescReader).join('; '), groups: [...(groupsOfDoor[d.IdDoor] || [])].map(g => groupsById[g] || g).join(', '),
+      inUse: used, from, to, source, note };
+  }).sort((a, b) => (+a.panelId - +b.panelId) || (+a.number - +b.number));
+  // place list with a proposed parent ('' = top level)
+  const parentOf = { [outside]: '', [inside]: '' };
+  for (const a of Object.values(areas)) if (!a.root && a.name) parentOf[a.name] = areaName(a.parent) === outside ? '' : areaName(a.parent);
+  if (doors.some(d => d.to === spare)) parentOf[spare] = '';
+  for (const d of doors) for (const p of [d.from, d.to]) if (p && !(p in parentOf)) parentOf[p] = inside;
+  return { doors, parentOf, names: { outside, inside, spare } };
+};
+// One CSV (or markdown-table) line -> cells
+AX.splitRow = function (line) {
+  let l = line.trim();
+  if (l.startsWith('|')) return l.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+  const out = []; let f = '', q = false;
+  for (let i = 0; i < l.length; i++) {
+    const c = l[i];
+    if (q) { if (c === '"') { if (l[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',') { out.push(f.trim()); f = ''; } else f += c;
+  }
+  out.push(f.trim()); return out;
+};
+// Parse Claude's reply: a "Panel,DoorNumber,Door,From,To" block and an optional "Place,Parent" block
+AX.parsePlacesReply = function (text) {
+  const doors = [], places = []; let mode = null, hdr = null;
+  for (const raw of String(text || '').replace(/\r/g, '').split('\n')) {
+    const l = raw.trim();
+    if (!l || l.startsWith('```') || /^\|?\s*:?-{3,}/.test(l)) continue;
+    const cells = AX.splitRow(l), low = cells.map(c => c.toLowerCase().replace(/\s+/g, ''));
+    if (low[0] === 'panel' && low.includes('from') && low.includes('to')) { mode = 'doors'; hdr = low; continue; }
+    if (low[0] === 'place' && low[1] === 'parent') { mode = 'places'; hdr = low; continue; }
+    if (!mode || cells.length < 2) { if (cells.length < 2) mode = null; continue; }
+    const o = Object.fromEntries(hdr.map((h, i) => [h, cells[i] || '']));
+    if (mode === 'doors' && (o.from || o.to)) doors.push(o);
+    if (mode === 'places' && o.place) places.push(o);
+  }
+  return { doors, places };
+};
 if (typeof module !== 'undefined') module.exports = AX;
 </script>
 
@@ -604,7 +737,7 @@ if (typeof module !== 'undefined') module.exports = AX;
   // Read the core tables straight out of an AxTrax SQL backup (.bak)
   const CORE_TABLES = ['tblEmployees', 'tblCard', 'tblCredentialType', 'tblDepartment', 'tblEmployeeAdditionalAccessGroups', 'tblEmployeeAdditionalReaders',
     'tblAccessLevel', 'tblAccessGroup', 'tblAccessTimeReader', 'tblReader', 'tblDoor', 'tblPanel', 'tblTimezone', 'tblTZPeriod', 'tblTZPeriodFull',
-    'tblHolidays', 'tblSite', 'tblNetworks', 'tblDoorType', 'tblReaderType'];
+    'tblHolidays', 'tblSite', 'tblNetworks', 'tblDoorType', 'tblReaderType', 'tblAccessArea', 'tblAreaReaders'];
   async function readBackup(file) {
     const sub = $('dropSub'), before = sub.textContent;
     try {
@@ -707,6 +840,7 @@ if (typeof module !== 'undefined') module.exports = AX;
       $('holTbl').innerHTML = '<thead><tr><th>Date</th><th>Holiday</th><th>Every year</th><th>Enabled</th></tr></thead><tbody>' +
         result.holidays.map(h => `<tr><td>${esc(h.date)}</td><td>${esc(h.name)}</td><td>${h.every}</td><td>${h.enabled}</td></tr>`).join('') + '</tbody>';
 
+      plOver = {}; plParent = {}; plRender();
       $('hw').innerHTML = result.panels.map(p => {
         const ds = result.doors.filter(d => d.panel === p.name);
         return `<h3>${esc(p.name)} ${p.ip ? '' : '<span class="tag warn">no IP: possibly unused</span>'}</h3>` +
@@ -723,6 +857,108 @@ if (typeof module !== 'undefined') module.exports = AX;
       (i.schedules ? result.schedules.filter(z => !z.used).map(z => `<tr><td>Time zone not used by any group: ${esc(z.name)}</td><td class="n">1</td></tr>`).join('') : '') +
       '</tbody></table>' + (i.people ? '<p class="mute" style="margin-top:10px">Download the review list CSV for the person-by-person details.</p>' : '');
   }
+
+
+  /* ---------- Places ---------- */
+  let plOver = {}, plParent = {}, plData = null;
+  const plOpts = () => ({ outside: $('plOutside').value || 'Outside', inside: $('plInside').value || 'Inside', notInUse: $('plSpare').value || 'Not in use',
+    roomWords: $('plWords').value.split(',').map(w => w.trim()).filter(Boolean) });
+  function plCompute() {
+    const P = AX.proposePlaces(tables, plOpts());
+    for (const d of P.doors) { const o = plOver[d.id]; if (o) { d.from = o.from; d.to = o.to; d.source = o.source; } }
+    const names = P.names, used = new Set([names.outside, names.inside]);
+    for (const d of P.doors) { if (d.from) used.add(d.from); if (d.to) used.add(d.to); }
+    const parent = {};
+    for (const p of used) parent[p] = p in plParent ? plParent[p] : (p in P.parentOf ? P.parentOf[p] : names.inside);
+    for (const p of Object.values(parent)) if (p && !(p in parent)) parent[p] = '';            // a parent that only Claude named
+    plData = { ...P, parent };
+    return plData;
+  }
+  const plUsage = p => plData.doors.filter(d => d.from === p || d.to === p).length;
+  function plRenderList() {
+    const names = Object.keys(plData.parent).sort();
+    $('plList').innerHTML = names.map(n => `<option value="${esc(n)}"></option>`).join('');
+    $('plPlaces').innerHTML = '<thead><tr><th>Place</th><th>Parent</th><th class="n">Doors</th></tr></thead><tbody>' +
+      names.map(n => `<tr><td>${esc(n)}</td><td><select data-pl="${esc(n)}" aria-label="Parent of ${esc(n)}"><option value="">(top level)</option>` +
+        names.filter(x => x !== n).map(x => `<option value="${esc(x)}"${plData.parent[n] === x ? ' selected' : ''}>${esc(x)}</option>`).join('') +
+        `</select></td><td class="n">${plUsage(n)}</td></tr>`).join('') + '</tbody>';
+    for (const sel of $('plPlaces').querySelectorAll('select')) sel.addEventListener('change', () => { plParent[sel.dataset.pl] = sel.value; plData.parent[sel.dataset.pl] = sel.value; });
+    const c = {}; for (const d of plData.doors.filter(d => d.inUse)) c[d.source] = (c[d.source] || 0) + 1;
+    const sp = plData.doors.filter(d => !d.inUse).length;
+    $('plSummary').innerHTML = `${plData.doors.length - sp} doors in use: ` + Object.entries(c).map(([k, v]) => `<span class="tag${k === 'Default' ? '' : ' ok'}">${esc(k)} ${v}</span>`).join(' ') +
+      (sp ? ` · ${sp} spare door outputs parked on <b>${esc(plData.names.spare)}</b>` : '');
+  }
+  const plRow = d => `<tr><td>${esc(d.panel)}</td><td class="n">${esc(d.number)}</td><td>${esc(d.name)}${d.label && d.label !== d.name ? `<br><span class="mute">${esc(d.label)}</span>` : ''}</td>` +
+    `<td>${esc(d.groups || '')}</td><td><input type="text" list="plList" data-d="${esc(d.id)}" data-k="from" value="${esc(d.from)}" aria-label="From place"></td>` +
+    `<td><input type="text" list="plList" data-d="${esc(d.id)}" data-k="to" value="${esc(d.to)}" aria-label="To place"></td><td><span class="tag">${esc(d.source)}</span></td></tr>`;
+  function plRender() {
+    if (!tables || !tables.tblDoor) return;
+    plCompute();
+    const head = '<thead><tr><th>Panel</th><th class="n">#</th><th>Door</th><th>Used by</th><th>From</th><th>To</th><th>Source</th></tr></thead><tbody>';
+    $('plTbl').innerHTML = head + plData.doors.filter(d => d.inUse).map(plRow).join('') + '</tbody>';
+    const spare = plData.doors.filter(d => !d.inUse);
+    $('plSpareBox').classList.toggle('hide', !spare.length);
+    $('plSpareTbl').innerHTML = head + spare.map(plRow).join('') + '</tbody>';
+    for (const inp of document.querySelectorAll('#plTbl input, #plSpareTbl input')) inp.addEventListener('change', () => {
+      const d = plData.doors.find(x => String(x.id) === inp.dataset.d);
+      d[inp.dataset.k] = inp.value.trim(); d.source = 'Edited';
+      plOver[d.id] = { from: d.from, to: d.to, source: 'Edited' };
+      const tag = inp.closest('tr').querySelector('.tag'); if (tag) tag.textContent = 'Edited';
+      plCompute(); plRenderList();
+    });
+    plRenderList();
+  }
+  for (const id of ['plOutside', 'plInside', 'plSpare', 'plWords']) $(id).addEventListener('change', plRender);
+  $('plWords').value = AX.DEFAULT_ROOM_WORDS.join(', ');
+  $('plReset').addEventListener('click', () => { plOver = {}; plParent = {}; plRender(); $('plApplyMsg').textContent = ''; });
+  $('dlPlaces').addEventListener('click', () => save(srcName + '-Places.csv', AX.toCSV(['Place', 'Parent', 'Doors'],
+    Object.keys(plData.parent).sort().map(p => ({ Place: p, Parent: plData.parent[p], Doors: plUsage(p) })))));
+  $('dlDoorPlaces').addEventListener('click', () => save(srcName + '-DoorPlaces.csv', AX.toCSV(['Panel', 'DoorNumber', 'Door', 'Readers', 'UsedBy', 'From', 'To', 'Source'],
+    plData.doors.map(d => ({ Panel: d.panel, DoorNumber: d.number, Door: d.name, Readers: d.readers, UsedBy: d.groups, From: d.from, To: d.to, Source: d.source })))));
+  $('plCopy').addEventListener('click', async () => {
+    const used = plData.doors.filter(d => d.inUse), spare = plData.doors.filter(d => !d.inUse);
+    const csvq = v => /[",]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+    const txt = [
+      'I am converting an AxTrax access control site to Qumulex. Every Qumulex door needs a From place and a To place, and places form a hierarchy (a place can have a parent place).',
+      'AxTrax has no places, so please help me design them. Notes:',
+      '- The prefix before "_" in an AxTrax door name is usually the PANEL the door is wired to, not the building it is in.',
+      '- Names like "1\\Panel AC-825IP\\Door 1" are AxTrax defaults that were never renamed.',
+      `- My current proposal is below. "${plData.names.outside}" is outside the building(s) and "${plData.names.inside}" is a placeholder until real buildings or areas are known.`,
+      '- Ask me about any door you cannot place with confidence instead of guessing.',
+      '',
+      'Doors in use (Panel, DoorNumber, Door, Readers, UsedBy, current From, current To):',
+      'Panel,DoorNumber,Door,Readers,UsedBy,From,To',
+      ...used.map(d => [d.panel, d.number, d.name, d.readers, d.groups, d.from, d.to].map(csvq).join(',')),
+      '',
+      `Spare door outputs, used by no group except an all-doors group (currently parked on "${plData.names.spare}"): ` + (spare.map(d => `${d.panel} #${d.number}`).join('; ') || 'none'),
+      '',
+      'When we have agreed, give me the final answer as two CSV blocks exactly like this, so I can paste them back into my converter:',
+      'Place,Parent',
+      `${plData.names.outside},`,
+      '(one line per place; leave Parent empty for a top-level place)',
+      '',
+      'Panel,DoorNumber,Door,From,To',
+      '(one line per door in use, keeping Panel, DoorNumber and Door exactly as I gave them)',
+    ].join('\n');
+    const box = $('plCopyOut'); box.value = txt;
+    try { await navigator.clipboard.writeText(txt); $('plApplyMsg').textContent = 'Copied. Paste it into Claude.'; box.classList.add('hide'); }
+    catch (e) { box.classList.remove('hide'); box.focus(); box.select(); $('plApplyMsg').textContent = 'Copy was blocked by the browser. Select the text in the box and copy it.'; }
+  });
+  $('plApply').addEventListener('click', () => {
+    const r = AX.parsePlacesReply($('plReply').value);
+    if (!r.doors.length && !r.places.length) { $('plApplyMsg').textContent = 'No "Panel,DoorNumber,Door,From,To" or "Place,Parent" lines found in that text.'; return; }
+    let hit = 0; const miss = [];
+    const norm = v => String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    for (const x of r.doors) {
+      const d = plData.doors.find(d => norm(d.panel) === norm(x.panel) && String(d.number) === String(x.doornumber).trim()) ||
+        plData.doors.filter(d => norm(d.name) === norm(x.door)).at(0);
+      if (!d) { miss.push(`${x.panel} #${x.doornumber} ${x.door}`); continue; }
+      plOver[d.id] = { from: x.from, to: x.to, source: 'Claude' }; hit++;
+    }
+    for (const p of r.places) plParent[p.place] = p.parent || '';
+    plRender();
+    $('plApplyMsg').textContent = `Applied ${hit} door${hit === 1 ? '' : 's'} and ${r.places.length} place${r.places.length === 1 ? '' : 's'}.` + (miss.length ? ` Not matched: ${miss.join('; ')}.` : '');
+  });
 
   $('drop').addEventListener('click', () => $('file').click());
   $('drop').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
